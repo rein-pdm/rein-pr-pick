@@ -1,0 +1,25 @@
+{
+  "name": "pr-pick",
+  "version": "0.1.0",
+  "description": "Pick the next open pull request to work on: the one a run handles first, of the owners and repositories you name.",
+  "license": "MIT",
+  "private": true,
+  "repository": "github:tupe12334/rein-pr-pick",
+  "keywords": [
+    "rein",
+    "github",
+    "pull-requests"
+  ],
+  "files": [
+    "**/*.rein",
+    "scripts/",
+    "README.md",
+    "rein.json"
+  ],
+  "engines": {
+    "rein": "^0.1.2"
+  },
+  "peerDependencies": {
+    "pr-handling": "*"
+  }
+}

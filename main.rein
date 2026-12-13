@@ -1,0 +1,29 @@
+interface Input {
+  /** Which owners and repositories to pick from? A space-separated list:
+   * an owner (`tupe12334`) or one repository (`owner/repo`). If the user did
+   * not name them, ask the user. */
+  targets: string;
+}
+
+/**
+ * Pick the next open, non-draft pull request of the chosen owners and
+ * repositories, and return the pick, so the caller can await it. A pull
+ * request that is not in today's state comes first, then one that stays
+ * open, then one that a pass left unfinished. The pick order is in
+ * scripts/next-pr.sh.
+ */
+export default async function main({ targets }: Input) {
+  /** Did the picker run without an error? */
+  const picked: boolean = await request(`In this program's folder, run
+  \`scripts/next-pr.sh ${targets} > "$(scripts/pick-file.sh ${targets})"\`.
+  Answer true when it exits 0, else false. Do not edit the pick file.`);
+
+  if (!picked) {
+    return askUser(question=`scripts/next-pr.sh failed, so no pull request
+    was picked. Report the reason it printed. Fix it, then start again with
+    the same targets: ${targets}?`);
+  }
+
+  return `In this program's folder, run
+  \`cat "$(scripts/pick-file.sh ${targets})"\`. Answer with exactly that JSON.`;
+}
