@@ -27,7 +27,7 @@ const pick: Pick = await prPick(targets=targets);
 
 ## Pick order
 
-1. A pull request that `pr-handling` reports as ready to merge, and that was reviewed and is still open.
+1. A pull request that `pr-handling` reports as ready to merge, and that was reviewed and is still open. This holds once per head commit: a pull request picked here that is still open at the same head (its merge was refused, or its gate cannot run) goes to the back, with the reviewed ones that did not change, until its head changes.
 2. A new pull request, one that no pass has handled yet.
 3. A reviewed pull request that changed since its last pass.
 4. A stuck pull request, picked once as a retry.
