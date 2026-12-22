@@ -7,7 +7,7 @@ It returns the pick: the link of the pull request, the pass number, whether it i
 ## Install
 
 ```sh
-rein install -g github:tupe12334/rein-pr-pick#v0.1.0
+rein install -g github:tupe12334/rein-pr-pick#v0.1.1
 ```
 
 It needs the peer program `pr-handling`: the picker reads its `pr-state.sh`.
