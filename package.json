@@ -1,6 +1,6 @@
 {
   "name": "pr-pick",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pick the next open pull request to work on: the one a run handles first, of the owners and repositories you name.",
   "license": "MIT",
   "private": true,
@@ -17,7 +17,7 @@
     "rein.json"
   ],
   "engines": {
-    "rein": "^0.1.2"
+    "rein": "^0.1.39"
   },
   "peerDependencies": {
     "pr-handling": "*"

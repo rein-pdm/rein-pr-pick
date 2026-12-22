@@ -12,6 +12,7 @@ interface Input {
  * open, then one that a pass left unfinished. The pick order is in
  * scripts/next-pr.sh.
  */
+@timeout(0)
 export default async function main({ targets }: Input) {
   /** Did the picker run without an error? */
   const picked: boolean = await request(`In this program's folder, run
