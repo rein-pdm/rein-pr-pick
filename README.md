@@ -45,3 +45,7 @@ Its scripts:
 - `scripts/pick-file.sh <targets>` prints the path of the pick file for those targets.
 - `scripts/record.sh <url> <outcome>` records a pull request as handled today.
 - `scripts/check-pr.sh <url> <pass>` records the outcome of a pass from the pull request's real state.
+
+## License
+
+[PolyForm Shield 1.0.0](LICENSE).
