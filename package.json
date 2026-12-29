@@ -2,7 +2,7 @@
   "name": "pr-pick",
   "version": "0.1.1",
   "description": "Pick the next open pull request to work on: the one a run handles first, of the owners and repositories you name.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "repository": "github:tupe12334/rein-pr-pick",
   "keywords": [
