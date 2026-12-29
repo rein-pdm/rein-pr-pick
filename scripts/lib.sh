@@ -23,6 +23,9 @@ AT="${STATE%.json}.at.json"
 # Cached pr-state tasks per link, keyed by the PR's updatedAt.
 READY="${STATE%.json}.ready.json"
 [ -f "$READY" ] || echo '{}' >"$READY"
+# The head sha each link had when it was last picked as merge-ready.
+TRIED="${STATE%.json}.tried.json"
+[ -f "$TRIED" ] || echo '{}' >"$TRIED"
 # parse_targets <target>...: set TARGETS to each target as owner or
 # owner/repo. A GitHub URL (https://github.com/owner[/repo], with an optional
 # trailing slash or .git) is cut down to that form. Any other target exits 1.

@@ -8,6 +8,9 @@
 # they changed after their last pass (updatedAt later than the time in $AT).
 # Merge-ready ones come first: a reviewed:N pull request that pr-handling's
 # pr-state.sh reports as task "merge" (approved) is picked before all others.
+# That rank holds once per head sha: a merge-ready pick records its head sha
+# in $TRIED, and a pull request still open at that sha (merge refused, or its
+# gate cannot run) drops to the back until its head changes.
 # Then new ones, then stuck ones ("started:N": the pass N did not finish), and
 # last the reviewed ones that did not change. A stuck one is picked once, as
 # retry (retry: true); "retry:N" is never picked again.
@@ -46,8 +49,8 @@ done
 # Stack refs of every open pull request, per repo that appears above.
 refs=""
 for repo in $(printf '%s' "$lines" | sed -nE 's#^https://github.com/([^/]+/[^/]+)/pull/.*#\1#p' | sort -u); do
-  part=$(gh pr list -R "$repo" --state open --limit 1000 --json url,baseRefName,headRefName,isCrossRepository \
-    --jq '.[] | [.url, .baseRefName, .headRefName, .isCrossRepository] | @tsv') ||
+  part=$(gh pr list -R "$repo" --state open --limit 1000 --json url,baseRefName,headRefName,isCrossRepository,headRefOid \
+    --jq '.[] | [.url, .baseRefName, .headRefName, .isCrossRepository, .headRefOid] | @tsv') ||
     { echo "next-pr.sh: gh failed for repo $repo" >&2; exit 1; }
   [ -z "$part" ] || refs+="$part"$'\n'
 done
@@ -70,12 +73,14 @@ while IFS=$'\t' read -r u t; do
   if [ "$task" = merge ]; then ready+="$u"$'\n'; fi
 done <<< "$lines"
 
-refs_json=$(printf '%s' "$refs" | jq -R 'split("\t") | {u: .[0], b: .[1], h: .[2], x: (.[3] == "true")}' | jq -s .)
-printf '%s' "$lines" | jq -R 'split("\t") | {u: .[0], t: .[1]}' | jq -s \
-  --slurpfile seen "$STATE" --slurpfile at "$AT" --arg ready "$ready" --argjson refs "$refs_json" '
+refs_json=$(printf '%s' "$refs" | jq -R 'split("\t") | {u: .[0], b: .[1], h: .[2], x: (.[3] == "true"), s: (.[4] // "")}' | jq -s .)
+next=$(printf '%s' "$lines" | jq -R 'split("\t") | {u: .[0], t: .[1]}' | jq -s -c \
+  --slurpfile seen "$STATE" --slurpfile at "$AT" --slurpfile tried "$TRIED" \
+  --arg ready "$ready" --argjson refs "$refs_json" '
   ($ready | split("\n")) as $r
   | def repo: sub("/pull/[0-9]+$"; "");
     ($refs | map({key: .u, value: .b}) | from_entries) as $base
+  | ($refs | map({key: .u, value: .s}) | from_entries) as $sha
   | ($refs | map(select(.x | not) | {key: ((.u | repo) + " " + .h), value: .u}) | from_entries) as $head
   | def parent: ($base[.] // null) as $b
       | if $b == null then empty else ($head[(repo) + " " + $b] // empty) end;
@@ -85,7 +90,10 @@ printf '%s' "$lines" | jq -R 'split("\t") | {u: .[0], t: .[1]}' | jq -s \
       elif ($s | startswith("reviewed:")) then
         {pr: $p.u, pass: (($s | ltrimstr("reviewed:") | tonumber) + 1 | tostring),
          retry: false,
-         rank: (if ($r | index($p.u)) != null then -1
+         sha: ($sha[$p.u] // ""),
+         rank: (if ($r | index($p.u)) != null
+                   and (($sha[$p.u] // "") == "" or $tried[0][$p.u] != $sha[$p.u]) then -1
+                elif ($r | index($p.u)) != null then 3
                 elif $at[0][$p.u] == null or $p.t > $at[0][$p.u] then 0 else 3 end)}
       elif ($s | startswith("waiting:")) then
         if ($p.u | depth) > 0 then empty
@@ -94,5 +102,15 @@ printf '%s' "$lines" | jq -R 'split("\t") | {u: .[0], t: .[1]}' | jq -s \
         {pr: $p.u, pass: ($s | ltrimstr("started:")), retry: true, rank: 2}
       else empty end)
   | (sort_by([.rank, (.pr | depth)]) | first) as $next
-  | if $next then ($next | del(.rank)) + {none: false}
-    else {pr: "-", pass: "0", retry: false, none: true} end'
+  | if $next then $next + {none: false}
+    else {pr: "-", pass: "0", retry: false, none: true} end')
+
+# Record the head sha of a merge-ready pick, so the same head is not picked
+# first again.
+sha=$(jq -r 'select(.rank == -1) | .sha // ""' <<<"$next")
+if [ -n "$sha" ]; then
+  tmp="$(mktemp)"
+  jq --arg u "$(jq -r .pr <<<"$next")" --arg s "$sha" '.[$u] = $s' "$TRIED" >"$tmp"
+  mv "$tmp" "$TRIED"
+fi
+jq 'del(.rank, .sha)' <<<"$next"

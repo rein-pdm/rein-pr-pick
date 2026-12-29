@@ -46,7 +46,7 @@ fail=0
 # <refs> are the stack lines "url base head", separated by ";" (default none).
 check() {
   printf '%s' "$3" > "$state"
-  rm -f "${state%.json}.ready.json"
+  rm -f "${state%.json}.ready.json" "${state%.json}.tried.json"
   for tok in $4; do
     case "$tok" in
       *@*) printf '%s\t%s\n' "${tok%@*}" "${tok#*@}";;
@@ -187,6 +187,27 @@ if [ "$first" -ne 1 ] || [ "$second" -ne "$first" ]; then
   echo "FAIL pr-state cache: calls $first then $second"
   fail=1
 fi
+
+# A merge-ready pick holds first place once per head sha. Picked again at the
+# same sha (merge refused, or its gate cannot run), it drops behind a new PR.
+# A new head sha makes it first again.
+printf '%s' "{\"$P/1\":\"reviewed:1\"}" > "$state"
+rm -f "${state%.json}.ready.json" "${state%.json}.tried.json"
+printf '%s\t%s\n' "$P/1" 2026-01-02T00:00:00Z "$P/2" 2026-01-02T00:00:00Z > "$tmp/urls"
+: > "$READY_FILE"
+echo "$P/1" >> "$READY_FILE"
+printf '%s\tmain\tb1\tfalse\taaa\n' "$P/1" > "$tmp/refs"
+pick() {
+  PATH="$tmp/bin:$PATH" STUB_URLS="$tmp/urls" STUB_REFS="$tmp/refs" \
+    REIN_PROJECT_CLEANUP_STATE="$tmp/state" "$here/next-pr.sh" o | jq -r .pr
+}
+for want in "$P/1" "$P/2" "$P/2"; do
+  got=$(pick)
+  [ "$got" = "$want" ] || { echo "FAIL merge-ready once per sha: got $got, want $want"; fail=1; }
+done
+printf '%s\tmain\tb1\tfalse\tbbb\n' "$P/1" > "$tmp/refs"
+got=$(pick)
+[ "$got" = "$P/1" ] || { echo "FAIL merge-ready new sha first: got $got, want $P/1"; fail=1; }
 
 REIN_PROJECT_CLEANUP_STATE="$tmp/state" "$here/record.sh" "$P/9" "reviewed:1"
 got_at=$(jq -r --arg k "$P/9" '.[$k]' "$at")
