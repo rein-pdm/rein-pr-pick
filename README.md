@@ -12,6 +12,14 @@ rein install -g github:tupe12334/rein-pr-pick#v0.1.1
 
 It needs the peer program `pr-handling`: the picker reads its `pr-state.sh`.
 
+It also needs `pr-pick-rs` on `PATH`. It is the Rust picker that `scripts/next-pr.sh` runs:
+
+```sh
+cargo install --git https://github.com/rein-pdm/pr-pick-rs --locked
+```
+
+`pr-pick-rs` needs `gh` and `bash`.
+
 ## Use
 
 Import the entry as `main` and await it with a typed result:
