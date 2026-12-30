@@ -10,17 +10,17 @@ interface Input {
  * repositories, and return the pick, so the caller can await it. A pull
  * request that is not in today's state comes first, then one that stays
  * open, then one that a pass left unfinished. The pick order is in
- * scripts/next-pr.sh.
+ * pr-pick-rs (https://github.com/rein-pdm/pr-pick-rs).
  */
 @timeout(0)
 export default async function main({ targets }: Input) {
   /** Did the picker run without an error? */
   const picked: boolean = await request(`In this program's folder, run
-  \`scripts/next-pr.sh ${targets} > "$(scripts/pick-file.sh ${targets})"\`.
+  \`pr-pick-rs ${targets} > "$(scripts/pick-file.sh ${targets})"\`.
   Answer true when it exits 0, else false. Do not edit the pick file.`);
 
   if (!picked) {
-    return askUser(question=`scripts/next-pr.sh failed, so no pull request
+    return askUser(question=`pr-pick-rs failed, so no pull request
     was picked. Report the reason it printed. Fix it, then start again with
     the same targets: ${targets}?`);
   }
