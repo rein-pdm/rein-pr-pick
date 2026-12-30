@@ -4,7 +4,7 @@
   "description": "Pick the next open pull request to work on: the one a run handles first, of the owners and repositories you name.",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
-  "repository": "github:tupe12334/rein-pr-pick",
+  "repository": "github:rein-pdm/rein-pr-pick",
   "keywords": [
     "rein",
     "github",
