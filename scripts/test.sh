@@ -11,6 +11,17 @@ cat > "$tmp/bin/gh" <<'STUB'
 # print only the url column, or, when $STUB_JSON is set, apply the --jq
 # filter to it. STUB_FAIL=1 makes every call fail.
 [ -z "${STUB_FAIL:-}" ] || exit 1
+# Rows of a tab-separated file as a JSON array, the --json output of gh.
+json_rows() {
+  awk -F'\t' -v keys="$2" 'BEGIN { n = split(keys, k, ","); printf "[" }
+    NR > 1 { printf "," }
+    { printf "{"; for (i = 1; i <= n; i++) { v = $i
+        if (v == "true" || v == "false") printf "\"%s\":%s", k[i], v
+        else printf "\"%s\":\"%s\"", k[i], v
+        if (i < n) printf "," }
+      printf "}" }
+    END { print "]" }' "$1"
+}
 case "$*" in
   *issue*)
     if [ -n "${STUB_JSON:-}" ]; then
@@ -20,8 +31,13 @@ case "$*" in
       done
     fi
     cut -f1 "$STUB_URLS";;
-  *baseRefName*) cat "${STUB_REFS:-/dev/null}";;
-  *) cat "$STUB_URLS";;
+  *--jq*)
+    case "$*" in
+      *baseRefName*) cat "${STUB_REFS:-/dev/null}";;
+      *) cat "$STUB_URLS";;
+    esac;;
+  *baseRefName*) json_rows "${STUB_REFS:-/dev/null}" url,baseRefName,headRefName,isCrossRepository;;
+  *) json_rows "$STUB_URLS" url,updatedAt;;
 esac
 STUB
 chmod +x "$tmp/bin/gh"
