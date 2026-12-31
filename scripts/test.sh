@@ -156,5 +156,8 @@ check_pick "pick warns on fresh file" 0 warn-1 o/r
 grep -q 'warning: overwriting fresh pick file' "$tmp/err" || { echo "FAIL pick warning missing"; fail=1; }
 jq -e '.warning | test("overwriting fresh pick file")' "$tmp/out" >/dev/null ||
   { echo "FAIL pick warning not in JSON: [$(cat "$tmp/out")]"; fail=1; }
+# The failure question carries a code the program sets, never the agent.
+grep -q 'Program code: pr-pick-pick-failed\.' "$here/../main.rein" ||
+  { echo "FAIL main.rein failure question has no program code"; fail=1; }
 [ "$fail" -eq 0 ] && echo "ok: pick tests passed"
 exit "$fail"

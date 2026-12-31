@@ -54,7 +54,7 @@ export default async function main({ targets, run }: Input) {
     return askUser(question=`The pick command failed, so no pull request was
     picked. Command: ${outcome.command}
     Error: ${outcome.error_text} ("-" when the command printed no JSON pick)
-    Run code: ${outcome.run_code}. Run id: ${run}
+    Run code: ${outcome.run_code}. Program code: pr-pick-pick-failed.
     Report the error. Fix it, then start again with the same targets:
     ${targets}?`);
   }
