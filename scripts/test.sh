@@ -142,7 +142,7 @@ done
 check_pick "pick hostile run is inert" 0 "x; touch $tmp/injected" o/r
 [ ! -e "$tmp/injected" ] || { echo "FAIL pick hostile run ran injected command"; fail=1; }
 PICK_FAIL="gh failed: boom" check_pick "pick picker failure" 1 run-abc123 o/r
-grep -Eq '^pick\.sh: pr-pick-rs failed for targets o/r: gh failed: boom \(run code pick-[0-9]+-[0-9]+\)$' "$tmp/err" ||
+grep -Eq '^pick\.sh: pr-pick-rs failed for targets o/r\. Start again with the same targets: gh failed: boom \(run code pick-[0-9]+-[0-9]+\)$' "$tmp/err" ||
   { echo "FAIL pick picker failure text: [$(cat "$tmp/err")]"; fail=1; }
 # The cause line is redacted: no token, key, cookie, password or URL credential.
 PICK_FAIL='gh failed: https://u:pw@x.example token=abc123 ghp_zz9 password: hunter2 Bearer tok9 GITHUB_TOKEN=gt1 "api_key": "kk7"' \
@@ -167,7 +167,7 @@ MARK_FAIL="mark boom" check_pick "pick mark failure" 1 run-abc123 o/r
 jq -e '.ok == false and (.error_text | contains("mark-pr-as-locally-selected-for-work failed"))' "$tmp/out" >/dev/null ||
   { echo "FAIL pick mark failure object: [$(cat "$tmp/out")]"; fail=1; }
 MARK_EMPTY=1 check_pick "pick mark empty output" 1 run-abc123 o/r
-grep -q 'printed no pick file for targets o/r (run code pick-' "$tmp/err" ||
+grep -q 'printed no pick file for targets o/r\. Start again .* (run code pick-' "$tmp/err" ||
   { echo "FAIL pick mark empty output text: [$(cat "$tmp/err")]"; fail=1; }
 # A failed run keeps the fresh pick file of another run.
 keep="$PICK_DIR/pick-$(printf '%s' '--run keep-1 o/r' | cksum | cut -d' ' -f1).json"

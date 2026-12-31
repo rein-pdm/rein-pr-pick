@@ -39,9 +39,9 @@ export default async function main({ targets, run }: Input) {
   /** The run id and the targets go in a file, never in the shell line. */
   const outcome: Outcome = await request(`Run this in this program's folder.
   1. With your file tool, write the file pick-input-<6 random letters>.txt
-     with exactly two lines and no other text. Line 1 is the run id.
+     with exactly two lines and no other text. Line 1 is the run id: ${run}
      Leave line 1 blank when there is no run id. Never write none, -
-     or another placeholder: ${run}
+     or another placeholder.
      Line 2 is the targets: ${targets}
   2. Run the command: sh scripts/pick.sh <the file name from step 1>
   3. Run rm -f on the file from step 1, even when step 2 failed.

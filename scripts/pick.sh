@@ -27,7 +27,7 @@ fail() {
 }
 
 input=${1:-}
-[ -f "$input" ] || fail 2 "usage: pick.sh <input-file>"
+[ -f "$input" ] || fail 2 "usage: pick.sh <input-file>. Write the input file, then run it again."
 run=$(sed -n 1p "$input")
 targets=$(sed -n 2p "$input")
 rm -f "$input"
@@ -36,16 +36,17 @@ case "$run" in ''|-|[Nn]one|NONE|null|NULL|Null|[Nn]il|undefined|[Nn]/[Aa]) run=
 set -f
 # shellcheck disable=SC2086 # word splitting is the point: targets are space-separated
 set -- $targets
-[ $# -ge 1 ] || fail 2 "no targets in input file"
+[ $# -ge 1 ] || fail 2 "no targets in input file. Write the targets on line 2, then run it again."
 
 if [ -n "$run" ]; then
   pick=$(mark-pr-as-locally-selected-for-work --run "$run" "$@") ||
-    fail 1 "mark-pr-as-locally-selected-for-work failed for targets $*"
+    fail 1 "mark-pr-as-locally-selected-for-work failed for targets $*. Start again with the same targets."
 else
   pick=$(mark-pr-as-locally-selected-for-work "$@") ||
-    fail 1 "mark-pr-as-locally-selected-for-work failed for targets $*"
+    fail 1 "mark-pr-as-locally-selected-for-work failed for targets $*. Start again with the same targets."
 fi
-[ -n "$pick" ] || fail 1 "mark-pr-as-locally-selected-for-work printed no pick file for targets $*"
+[ -n "$pick" ] ||
+  fail 1 "mark-pr-as-locally-selected-for-work printed no pick file for targets $*. Start again with the same targets."
 
 # A fresh pick file may belong to another run. It is replaced, and the warning
 # goes to stderr and into the JSON.
@@ -60,12 +61,12 @@ new="$pick.$$.tmp"
 if ! err=$(pr-pick-rs "$@" 2>&1 >"$new"); then
   rm -f "$new"
   cause=$(printf '%s\n' "$err" | grep . | tail -n 1 | redact | cut -c1-200)
-  fail 1 "pr-pick-rs failed for targets $*${cause:+: $cause}"
+  fail 1 "pr-pick-rs failed for targets $*. Start again with the same targets${cause:+: $cause}"
 fi
-[ -s "$new" ] || { rm -f "$new"; fail 1 "pr-pick-rs printed an empty pick for targets $*"; }
+[ -s "$new" ] || { rm -f "$new"; fail 1 "pr-pick-rs printed an empty pick for targets $*. Start again with the same targets."; }
 # jq checks that the pick is one JSON object and adds the warning when there is one.
 json=$(jq -c --arg w "$warning" 'if $w == "" then . else . + {warning: $w} end' "$new") ||
-  { rm -f "$new"; fail 1 "pick file $new is not one JSON object"; }
-mv "$new" "$pick" || { rm -f "$new"; fail 1 "cannot write pick file $pick"; }
+  { rm -f "$new"; fail 1 "pick file $new is not one JSON object. Start again with the same targets."; }
+mv "$new" "$pick" || { rm -f "$new"; fail 1 "cannot write pick file $pick. Start again with the same targets."; }
 jq -cn --arg p "$json" --arg c "$command" \
   '{ok: true, pick: $p, command: $c, error_text: "-", run_code: "-"}'
