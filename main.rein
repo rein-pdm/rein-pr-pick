@@ -15,8 +15,8 @@ interface Input {
 @timeout(0)
 export default async function main({ targets }: Input) {
   /** Did the picker run without an error? */
-  const picked: boolean = await request(`In this program's folder, run
-  \`pr-pick-rs ${targets} > "$(scripts/pick-file.sh ${targets})"\`.
+  const picked: boolean = await request(`Run this in this program's folder:
+pr-pick-rs ${targets} > "$(mark-pr-as-locally-selected-for-work ${targets})"
   Answer true when it exits 0, else false. Do not edit the pick file.`);
 
   if (!picked) {
@@ -25,6 +25,7 @@ export default async function main({ targets }: Input) {
     the same targets: ${targets}?`);
   }
 
-  return `In this program's folder, run
-  \`cat "$(scripts/pick-file.sh ${targets})"\`. Answer with exactly that JSON.`;
+  return `In this program's folder, run this command:
+cat "$(mark-pr-as-locally-selected-for-work ${targets})"
+Answer with exactly that JSON.`;
 }
