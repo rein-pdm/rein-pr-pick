@@ -12,7 +12,7 @@ rein install -g github:rein-pdm/rein-pr-pick#v0.1.1
 
 It needs the peer program `pr-handling`: the picker reads its `pr-state.sh`.
 
-It also needs `pr-pick-rs` on `PATH`. It is the Rust picker that the program calls:
+It also needs `pr-pick-rs` and `mark-pr-as-locally-selected-for-work` on `PATH`. Both come from one Rust crate, which the program calls:
 
 ```sh
 cargo install --git https://github.com/rein-pdm/pr-pick-rs --locked
@@ -49,7 +49,6 @@ The scripts keep one state file per UTC day in `~/.config/rein/project-cleanup/`
 
 Its scripts:
 
-- `scripts/pick-file.sh <targets>` prints the path of the pick file for those targets.
 - `scripts/record.sh <url> <outcome>` records a pull request as handled today.
 - `scripts/check-pr.sh <url> <pass>` records the outcome of a pass from the pull request's real state.
 
