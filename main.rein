@@ -1,3 +1,5 @@
+import { PickJson } from "./pick.schema";
+
 interface Input {
   /** Which owners and repositories to pick from? A space-separated list:
    * an owner (`tupe12334`) or one repository (`owner/repo`). If the user did
@@ -11,8 +13,9 @@ interface Input {
 interface Outcome {
   /** Did the command exit 0 and print a non-empty pick file? */
   ok: boolean;
-  /** The JSON that the command printed. "-" when ok is false. */
-  pick: string;
+  /** The JSON that the command printed. On failure, the placeholder object
+   * {"pr":"-","pass":0,"retry":false,"none":true}. */
+  pick: PickJson;
   /** The command as it was run. "-" when ok is true. */
   command: string;
   /** The first stderr line with the run code, at most 200 characters, with
@@ -22,8 +25,6 @@ interface Outcome {
   /** The run code in that line, such as pick-1767200000-4242. "-" when ok
    * is true. */
   run_code: string;
-  /** True when pick is one JSON object. "-" pick makes it false. */
-  pick_json: boolean;
 }
 
 /**
@@ -45,15 +46,16 @@ export default async function main({ targets, run }: Input) {
   2. Run the command: sh scripts/pick.sh <the file name from step 1>
   3. Run rm -f on the file from step 1, even when step 2 failed.
   Answer the Outcome. If the command exits 0, set ok true, pick to the JSON
-  it printed, pick_json true, and "-" in command, error_text and run_code.
-  If it exits 1 or 2, set ok false, pick "-", pick_json false, command to the
+  it printed, and "-" in command, error_text and run_code.
+  If it exits 1 or 2, set ok false, pick to
+  {"pr":"-","pass":0,"retry":false,"none":true}, command to the
   command as you ran it, and error_text and run_code from the stderr line that
   has the run code. Do not edit the pick file.`);
 
-  if (!outcome.ok || !outcome.pick_json) {
+  if (!outcome.ok) {
     return askUser(question=`The pick command failed, so no pull request was
     picked. Command: ${outcome.command}
-    Error: ${outcome.error_text} ("-" when the command printed no JSON pick)
+    Error: ${outcome.error_text}
     Run code: ${outcome.run_code}. Program code: pr-pick-pick-failed.
     Report the error. Fix it, then start again with the same targets:
     ${targets}?`);

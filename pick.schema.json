@@ -1,0 +1,7 @@
+{
+  "title": "PickJson",
+  "type": "string",
+  "minLength": 2,
+  "pattern": "^\\s*\\{\\s*\"pr\"\\s*:\\s*\"[^\"]*\"\\s*,\\s*\"pass\"\\s*:\\s*[0-9]+\\s*,\\s*\"retry\"\\s*:\\s*(true|false)\\s*,\\s*\"none\"\\s*:\\s*(true|false)\\s*(,\\s*\"warning\"\\s*:\\s*\"[^\"]*\"\\s*)?\\}\\s*$",
+  "examples": ["{\"pr\":\"-\",\"pass\":0,\"retry\":false,\"none\":true}"]
+}

@@ -159,5 +159,17 @@ jq -e '.warning | test("overwriting fresh pick file")' "$tmp/out" >/dev/null ||
 # The failure question carries a code the program sets, never the agent.
 grep -q 'Program code: pr-pick-pick-failed\.' "$here/../main.rein" ||
   { echo "FAIL main.rein failure question has no program code"; fail=1; }
+# The pick schema: rein rejects ok true with an empty pick or {}, and accepts a
+# valid pick. The steps run through the installed rein, with no command run.
+step() { rein step --root "$here/.." --input targets=o/r --input run=run-abc --json "$@"; }
+clock=$(step | jq -c .clock) || { echo "FAIL rein step start"; fail=1; }
+for bad in '{"ok":true,"pick":"","command":"-","error_text":"-","run_code":"-"}' \
+  '{"ok":true,"pick":"{}","command":"-","error_text":"-","run_code":"-"}'; do
+  step --clock "$clock" --answer "main.outcome=$bad" | jq -e '.kind == "error"' >/dev/null ||
+    { echo "FAIL schema accepts $bad"; fail=1; }
+done
+good='{"ok":true,"pick":"{\"pr\":\"https://github.com/o/r/pull/1\",\"pass\":1,\"retry\":false,\"none\":false}","command":"-","error_text":"-","run_code":"-"}'
+step --clock "$clock" --answer "main.outcome=$good" | jq -e '.kind == "done"' >/dev/null ||
+  { echo "FAIL schema rejects a valid pick"; fail=1; }
 [ "$fail" -eq 0 ] && echo "ok: pick tests passed"
 exit "$fail"

@@ -12,6 +12,7 @@
   ],
   "files": [
     "**/*.rein",
+    "pick.schema.json",
     "scripts/",
     "README.md",
     "rein.json"
