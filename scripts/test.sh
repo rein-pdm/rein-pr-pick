@@ -28,6 +28,42 @@ check_pr "open without parent reviewed" OPEN 0 1 reviewed:1
 check_pr "open without parent at cap" OPEN 0 3 open
 check_pr "merged is done" MERGED 1 1 done
 
+# gh_msg <name> <regex> <command...>: the command must exit 1 and print on
+# stderr a line that matches <regex>. Its stdout is not checked.
+gh_msg() {
+  name=$1 re=$2; shift 2
+  err=$("$@" 2>&1 >/dev/null) && code=0 || code=$?
+  if [ "$code" -ne 1 ] || ! printf '%s\n' "$err" | grep -Eq "$re"; then
+    echo "FAIL $name: exit $code, stderr [$err]"
+    fail=1
+  fi
+}
+# A stub gh for check-pr.sh: the state, baseRefName and pr list calls each
+# fail when their CHK_*_FAIL variable is set. The state is OPEN.
+mkdir -p "$tmp/bin"
+cat > "$tmp/bin/gh" <<'STUB'
+#!/bin/sh
+case "$*" in
+  *"--json state"*) [ -z "${CHK_STATE_FAIL:-}" ] || exit 1; echo OPEN;;
+  *baseRefName*) [ -z "${CHK_BASE_FAIL:-}" ] || exit 1; echo main;;
+  *) [ -z "${CHK_LIST_FAIL:-}" ] || exit 1; echo 0;;
+esac
+STUB
+chmod +x "$tmp/bin/gh"
+CHECK_RE='^check-pr\.sh: gh failed for .* \(run code check-pr-[0-9]+-[0-9]+\)$'
+gh_msg "check-pr state gh failure has run code" "$CHECK_RE" \
+  env -u REIN_PROJECT_CLEANUP_PR_STATE -u REIN_PROJECT_CLEANUP_PARENT_OPEN \
+  PATH="$tmp/bin:$PATH" CHK_STATE_FAIL=1 REIN_PROJECT_CLEANUP_STATE="$tmp/state" \
+  "$here/check-pr.sh" "$P/1" 1
+gh_msg "check-pr baseRefName gh failure has run code" "$CHECK_RE" \
+  env -u REIN_PROJECT_CLEANUP_PR_STATE -u REIN_PROJECT_CLEANUP_PARENT_OPEN \
+  PATH="$tmp/bin:$PATH" CHK_BASE_FAIL=1 REIN_PROJECT_CLEANUP_STATE="$tmp/state" \
+  "$here/check-pr.sh" "$P/1" 1
+gh_msg "check-pr pr list gh failure has run code" "$CHECK_RE" \
+  env -u REIN_PROJECT_CLEANUP_PR_STATE -u REIN_PROJECT_CLEANUP_PARENT_OPEN \
+  PATH="$tmp/bin:$PATH" CHK_LIST_FAIL=1 REIN_PROJECT_CLEANUP_STATE="$tmp/state" \
+  "$here/check-pr.sh" "$P/1" 1
+
 REIN_PROJECT_CLEANUP_STATE="$tmp/state" "$here/record.sh" "$P/9" "reviewed:1"
 got_at=$(jq -r --arg k "$P/9" '.[$k]' "$at")
 if ! printf '%s\n' "$got_at" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$'; then

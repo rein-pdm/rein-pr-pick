@@ -11,10 +11,11 @@
 # REIN_PROJECT_CLEANUP_PARENT_OPEN, a count) to skip the gh calls (tests).
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
-[ $# -eq 2 ] && [[ "$2" =~ ^[0-9]+$ ]] || { echo "usage: check-pr.sh <pr-url> <pass>" >&2; exit 2; }
+[ $# -eq 2 ] && [[ "$2" =~ ^[0-9]+$ ]] || { problem "usage: check-pr.sh <pr-url> <pass>"; exit 2; }
 MAX_PASSES=3
 state="${REIN_PROJECT_CLEANUP_PR_STATE:-}"
-[ -n "$state" ] || state="$(gh pr view "$1" --json state --jq .state)"
+[ -n "$state" ] || state="$(gh pr view "$1" --json state --jq .state)" ||
+  { problem "gh failed for $1"; exit 1; }
 case "$state" in
   MERGED | CLOSED) outcome="done" ;;
   OPEN)
@@ -22,13 +23,15 @@ case "$state" in
     parent="${REIN_PROJECT_CLEANUP_PARENT_OPEN:-}"
     if [ -z "$parent" ]; then
       repo="${1%/pull/*}"; repo="${repo#https://github.com/}"
-      base="$(gh pr view "$1" --json baseRefName --jq .baseRefName)"
+      base="$(gh pr view "$1" --json baseRefName --jq .baseRefName)" ||
+        { problem "gh failed for $1"; exit 1; }
       parent="$(gh pr list -R "$repo" --state open --head "$base" --json isCrossRepository \
-        --jq '[.[] | select(.isCrossRepository | not)] | length')"
+        --jq '[.[] | select(.isCrossRepository | not)] | length')" ||
+        { problem "gh failed for $1"; exit 1; }
     fi
     if [ "$parent" -gt 0 ]; then outcome="waiting:$2"
     elif [ "$2" -lt "$MAX_PASSES" ]; then outcome="reviewed:$2"; else outcome=open; fi ;;
-  *) echo "unknown state: $state" >&2; exit 1 ;;
+  *) problem "unknown state: $state"; exit 1 ;;
 esac
 "$(dirname "$0")/record.sh" "$1" "$outcome"
 echo "$outcome"
