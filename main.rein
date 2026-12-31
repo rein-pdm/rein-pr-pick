@@ -7,6 +7,23 @@ interface Input {
   run: string = "";
 }
 
+/** The outcome of the pick command. */
+interface Outcome {
+  /** Did the command exit 0 and print a non-empty pick file? */
+  ok: boolean;
+  /** The JSON that the command printed. "-" when ok is false. */
+  pick: string;
+  /** The command as it was run. "-" when ok is true. */
+  command: string;
+  /** The first stderr line with the run code, at most 200 characters, with
+   * each token, password, key, cookie and URL credential replaced by
+   * [redacted]. "-" when ok is true. */
+  error_text: string;
+  /** The run code in that line, such as pick-1767200000-4242. "-" when ok
+   * is true. */
+  run_code: string;
+}
+
 /**
  * Pick the next open, non-draft pull request of the chosen owners and
  * repositories, and return the pick, so the caller can await it. A pull
@@ -16,20 +33,27 @@ interface Input {
  */
 @timeout(0)
 export default async function main({ targets, run }: Input) {
-  /** Did the picker run without an error? */
-  const picked: boolean = await request(`Run this in this program's folder:
-pr-pick-rs ${targets} > "$(mark-pr-as-locally-selected-for-work 
-    $([ -n "${run}" ] && echo --run ${run}) ${targets})"
-  Answer true when it exits 0, else false. Do not edit the pick file.`);
+  /** The run id and the targets go in a file, never in the shell line. */
+  const outcome: Outcome = await request(`Run this in this program's folder.
+  1. With your file tool, write the file pick-input-<6 random letters>.txt
+     with exactly two lines and no other text. Line 1 is the run id, which
+     is empty when none: ${run}
+     Line 2 is the targets: ${targets}
+  2. Run the command: sh scripts/pick.sh <the file name from step 1>
+  Answer the Outcome. If the command exits 0, set ok true, pick to the JSON
+  it printed, and "-" in command, error_text and run_code. If it exits 1,
+  set ok false, pick "-", command to the command as you ran it, and
+  error_text and run_code from the stderr line that has the run code.
+  Do not edit the pick file.`);
 
-  if (!picked) {
-    return askUser(question=`pr-pick-rs failed, so no pull request
-    was picked. Report the reason it printed. Fix it, then start again with
-    the same targets: ${targets}?`);
+  if (!outcome.ok) {
+    return askUser(question=`The pick command failed, so no pull request was
+    picked. Command: ${outcome.command}
+    Error: ${outcome.error_text}
+    Run code: ${outcome.run_code}. Run id: ${run}
+    Report the error. Fix it, then start again with the same targets:
+    ${targets}?`);
   }
 
-  return `In this program's folder, run this command:
-cat "$(mark-pr-as-locally-selected-for-work 
-    $([ -n "${run}" ] && echo --run ${run}) ${targets})"
-Answer with exactly that JSON.`;
+  return `Answer with exactly this JSON: ${outcome.pick}`;
 }

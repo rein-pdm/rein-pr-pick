@@ -94,4 +94,53 @@ if [ "$(jq -r --arg k "$P/11" '.[$k]' "$state")" != "done" ] \
   fail=1
 fi
 [ "$fail" -eq 0 ] && echo "ok: record and check tests passed"
+
+# pick.sh tests. main.rein has the agent write the run id and the targets to
+# an input file, then run `sh scripts/pick.sh <file>`. Each test writes that
+# file and runs the same command in bash, in this program's folder, with stub
+# mark-pr-as-locally-selected-for-work and pr-pick-rs on PATH.
+mkdir -p "$tmp/picks"
+cat > "$tmp/bin/mark-pr-as-locally-selected-for-work" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$PICK_DIR/pick-$(printf '%s' "$*" | cksum | cut -d' ' -f1).json"
+STUB
+cat > "$tmp/bin/pr-pick-rs" <<'STUB'
+#!/bin/sh
+[ -z "${PICK_FAIL:-}" ] || { echo "gh failed: boom" >&2; exit 1; }
+[ -z "${PICK_EMPTY:-}" ] || exit 0
+echo '{"pr":"https://github.com/o/r/pull/1","pass":1,"retry":false,"none":false}'
+STUB
+chmod +x "$tmp/bin/mark-pr-as-locally-selected-for-work" "$tmp/bin/pr-pick-rs"
+export PATH="$tmp/bin:$PATH" PICK_DIR="$tmp/picks"
+
+# check_pick <name> <want-exit> <run> <targets>: write the input file, then run
+# the command. Its stdout is in $tmp/out and its stderr in $tmp/err.
+check_pick() {
+  name=$1 want=$2 run=$3 targets=$4
+  n=$((${n:-0} + 1))
+  input="$tmp/pick-input-$n.txt"
+  printf '%s\n%s\n' "$run" "$targets" > "$input"
+  cmd="sh scripts/pick.sh $input"
+  (cd "$here/.." && bash -c "$cmd") >"$tmp/out" 2>"$tmp/err" && code=0 || code=$?
+  if [ "$code" -ne "$want" ]; then
+    echo "FAIL $name: exit $code, want $want, stderr [$(cat "$tmp/err")]"
+    fail=1
+  fi
+}
+check_pick "pick unset run" 0 "" o/r
+grep -q pull/1 "$tmp/out" || { echo "FAIL pick unset run output"; fail=1; }
+check_pick "pick normal run" 0 run-abc123 "o/r tupe12334"
+grep -q pull/1 "$tmp/out" || { echo "FAIL pick normal run output"; fail=1; }
+check_pick "pick hostile run is inert" 0 "x; touch $tmp/injected" o/r
+[ ! -e "$tmp/injected" ] || { echo "FAIL pick hostile run ran injected command"; fail=1; }
+PICK_FAIL=1 check_pick "pick picker failure" 1 run-abc123 o/r
+grep -Eq '^pick\.sh: pr-pick-rs failed for targets o/r \(run code pick-[0-9]+-[0-9]+\)$' "$tmp/err" ||
+  { echo "FAIL pick picker failure text: [$(cat "$tmp/err")]"; fail=1; }
+PICK_EMPTY=1 check_pick "pick empty file" 1 run-abc123 o/r
+grep -q 'pick file .* is empty (run code pick-' "$tmp/err" || { echo "FAIL pick empty file text"; fail=1; }
+# A fresh pick file of the same run id is overwritten, with a warning.
+echo '{}' > "$PICK_DIR/pick-$(printf '%s' '--run warn-1 o/r' | cksum | cut -d' ' -f1).json"
+check_pick "pick warns on fresh file" 0 warn-1 o/r
+grep -q 'warning: overwriting fresh pick file' "$tmp/err" || { echo "FAIL pick warning missing"; fail=1; }
+[ "$fail" -eq 0 ] && echo "ok: pick tests passed"
 exit "$fail"
