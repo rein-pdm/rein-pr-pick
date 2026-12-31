@@ -104,6 +104,7 @@ cat > "$tmp/bin/mark-pr-as-locally-selected-for-work" <<'STUB'
 #!/bin/sh
 [ -z "${MARK_FAIL:-}" ] || { printf '%s\n' "$MARK_FAIL" >&2; exit 1; }
 [ -z "${MARK_EMPTY:-}" ] || exit 0
+[ -z "${MARK_NOISE:-}" ] || printf '%s\n' "$MARK_NOISE" >&2
 printf '%s\n' "$PICK_DIR/pick-$(printf '%s' "$*" | cksum | cut -d' ' -f1).json"
 STUB
 cat > "$tmp/bin/pr-pick-rs" <<'STUB'
@@ -184,6 +185,11 @@ fi
 MARK_EMPTY=1 check_pick "pick mark empty output" 1 run-abc123 o/r
 grep -q 'printed no pick file for targets o/r\. Start again .* (run code pick-' "$tmp/err" ||
   { echo "FAIL pick mark empty output text: [$(cat "$tmp/err")]"; fail=1; }
+# The mark tool's stderr is redacted on success too.
+MARK_NOISE="mark token=abc123" check_pick "pick mark stderr redacted on success" 0 noise-1 o/r
+if grep -q abc123 "$tmp/err" || ! grep -q 'token=\[redacted\]' "$tmp/err"; then
+  echo "FAIL pick mark stderr not redacted: [$(cat "$tmp/err")]"; fail=1
+fi
 # A failed run keeps the fresh pick file of another run.
 keep="$PICK_DIR/pick-$(printf '%s' '--run keep-1 o/r' | cksum | cut -d' ' -f1).json"
 echo '{"keep":true}' > "$keep"

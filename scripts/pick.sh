@@ -58,7 +58,7 @@ if ! pick=$(mark "$@" 2>"$errf"); then
   c=$(cause < "$errf")
   fail 1 "mark-pr-as-locally-selected-for-work failed for targets $list${c:+: $c}. Start again with the same targets."
 fi
-cat "$errf" >&2
+redact < "$errf" >&2
 [ -n "$pick" ] ||
   fail 1 "mark-pr-as-locally-selected-for-work printed no pick file for targets $list. Start again with the same targets."
 
@@ -66,7 +66,7 @@ cat "$errf" >&2
 # goes to stderr and into the JSON.
 warning=
 if [ -s "$pick" ] && [ -n "$(find "$pick" -mmin -360)" ]; then
-  warning="overwriting fresh pick file $pick (run code $run_code)"
+  warning="overwriting fresh pick file $(printf '%s' "$pick" | redact) (run code $run_code)"
   echo "pick.sh: warning: $warning" >&2
 fi
 # The new pick goes to a temp file next to the pick file. The move replaces the
