@@ -106,7 +106,7 @@ printf '%s\n' "$PICK_DIR/pick-$(printf '%s' "$*" | cksum | cut -d' ' -f1).json"
 STUB
 cat > "$tmp/bin/pr-pick-rs" <<'STUB'
 #!/bin/sh
-[ -z "${PICK_FAIL:-}" ] || { echo "gh failed: boom" >&2; exit 1; }
+[ -z "${PICK_FAIL:-}" ] || { printf '%s\n' "$PICK_FAIL" >&2; exit 1; }
 [ -z "${PICK_EMPTY:-}" ] || exit 0
 echo '{"pr":"https://github.com/o/r/pull/1","pass":1,"retry":false,"none":false}'
 STUB
@@ -126,26 +126,35 @@ check_pick() {
     echo "FAIL $name: exit $code, want $want, stderr [$(cat "$tmp/err")]"
     fail=1
   fi
+  [ ! -e "$input" ] || { echo "FAIL $name: input file kept"; fail=1; }
 }
 check_pick "pick unset run" 0 "" o/r
 grep -q pull/1 "$tmp/out" || { echo "FAIL pick unset run output"; fail=1; }
 check_pick "pick normal run" 0 run-abc123 "o/r tupe12334"
 grep -q pull/1 "$tmp/out" || { echo "FAIL pick normal run output"; fail=1; }
-for ph in none - None NONE null n/a; do
+for ph in none - None NONE null NULL Null nil undefined n/a; do
   check_pick "pick placeholder $ph is no run" 0 "$ph" o/r
   [ ! -e "$PICK_DIR/pick-$(printf '%s' "--run $ph o/r" | cksum | cut -d' ' -f1).json" ] ||
     { echo "FAIL pick placeholder $ph reached --run"; fail=1; }
 done
 check_pick "pick hostile run is inert" 0 "x; touch $tmp/injected" o/r
 [ ! -e "$tmp/injected" ] || { echo "FAIL pick hostile run ran injected command"; fail=1; }
-PICK_FAIL=1 check_pick "pick picker failure" 1 run-abc123 o/r
-grep -Eq '^pick\.sh: pr-pick-rs failed for targets o/r \(run code pick-[0-9]+-[0-9]+\)$' "$tmp/err" ||
+PICK_FAIL="gh failed: boom" check_pick "pick picker failure" 1 run-abc123 o/r
+grep -Eq '^pick\.sh: pr-pick-rs failed for targets o/r: gh failed: boom \(run code pick-[0-9]+-[0-9]+\)$' "$tmp/err" ||
   { echo "FAIL pick picker failure text: [$(cat "$tmp/err")]"; fail=1; }
+# The cause line is redacted: no token, key, cookie, password or URL credential.
+PICK_FAIL='gh failed: https://u:pw@x.example token=abc123 ghp_zz9 password: hunter2 Bearer tok9' \
+  check_pick "pick redacts cause" 1 run-abc123 o/r
+if grep -Eq 'u:pw@|abc123|ghp_zz9|hunter2|tok9' "$tmp/err" || ! grep -q '\[redacted\]' "$tmp/err"; then
+  echo "FAIL pick cause not redacted: [$(cat "$tmp/err")]"; fail=1
+fi
 PICK_EMPTY=1 check_pick "pick empty file" 1 run-abc123 o/r
 grep -q 'pick file .* is empty (run code pick-' "$tmp/err" || { echo "FAIL pick empty file text"; fail=1; }
 # A fresh pick file of the same run id is overwritten, with a warning.
 echo '{}' > "$PICK_DIR/pick-$(printf '%s' '--run warn-1 o/r' | cksum | cut -d' ' -f1).json"
 check_pick "pick warns on fresh file" 0 warn-1 o/r
 grep -q 'warning: overwriting fresh pick file' "$tmp/err" || { echo "FAIL pick warning missing"; fail=1; }
+jq -e '.warning | test("overwriting fresh pick file")' "$tmp/out" >/dev/null ||
+  { echo "FAIL pick warning not in JSON: [$(cat "$tmp/out")]"; fail=1; }
 [ "$fail" -eq 0 ] && echo "ok: pick tests passed"
 exit "$fail"

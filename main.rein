@@ -22,6 +22,8 @@ interface Outcome {
   /** The run code in that line, such as pick-1767200000-4242. "-" when ok
    * is true. */
   run_code: string;
+  /** True when pick is one JSON object. "-" pick makes it false. */
+  pick_json: boolean;
 }
 
 /**
@@ -36,20 +38,22 @@ export default async function main({ targets, run }: Input) {
   /** The run id and the targets go in a file, never in the shell line. */
   const outcome: Outcome = await request(`Run this in this program's folder.
   1. With your file tool, write the file pick-input-<6 random letters>.txt
-     with exactly two lines and no other text. Line 1 is the run id. Leave line 1
-     blank when there is no run id; never write none, - or another placeholder: ${run}
+     with exactly two lines and no other text. Line 1 is the run id.
+     Leave line 1 blank when there is no run id. Never write none, -
+     or another placeholder: ${run}
      Line 2 is the targets: ${targets}
   2. Run the command: sh scripts/pick.sh <the file name from step 1>
+  3. Run rm -f on the file from step 1, even when step 2 failed.
   Answer the Outcome. If the command exits 0, set ok true, pick to the JSON
-  it printed, and "-" in command, error_text and run_code. If it exits 1 or 2,
-  set ok false, pick "-", command to the command as you ran it, and
-  error_text and run_code from the stderr line that has the run code.
-  Do not edit the pick file.`);
+  it printed, pick_json true, and "-" in command, error_text and run_code.
+  If it exits 1 or 2, set ok false, pick "-", pick_json false, command to the
+  command as you ran it, and error_text and run_code from the stderr line that
+  has the run code. Do not edit the pick file.`);
 
-  if (!outcome.ok) {
+  if (!outcome.ok || !outcome.pick_json) {
     return askUser(question=`The pick command failed, so no pull request was
     picked. Command: ${outcome.command}
-    Error: ${outcome.error_text}
+    Error: ${outcome.error_text} ("-" when the command printed no JSON pick)
     Run code: ${outcome.run_code}. Run id: ${run}
     Report the error. Fix it, then start again with the same targets:
     ${targets}?`);
