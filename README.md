@@ -7,7 +7,7 @@ It returns the pick: the link of the pull request, the pass number, whether it i
 ## Install
 
 ```sh
-rein install -g github:rein-pdm/rein-pr-pick#v0.1.3
+rein install -g github:rein-pdm/rein-pr-pick#v0.1.4
 ```
 
 It needs the peer program `pr-handling`: the picker reads its `pr-state.sh`.
@@ -29,10 +29,12 @@ Import the entry as `main` and await it with a typed result:
 import { main as prPick } from "pr-pick";
 
 /** The next pull request to work on. */
-const pick: Pick = await prPick(targets=targets);
+const pick: Pick = await prPick(targets=targets, run=run);
 ```
 
 `targets` is a space-separated list of owners (`tupe12334`) and repositories (`owner/repo`).
+
+`run` is optional. Without it, two runs with equal targets share one pick file.
 
 ## Pick order
 

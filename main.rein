@@ -3,6 +3,8 @@ interface Input {
    * an owner (`tupe12334`) or one repository (`owner/repo`). If the user did
    * not name them, ask the user. */
   targets: string;
+  /** The id of the calling run. Empty: runs with equal targets share a pick. */
+  run: string = "";
 }
 
 /**
@@ -13,10 +15,11 @@ interface Input {
  * pr-pick-rs (https://github.com/rein-pdm/pr-pick-rs).
  */
 @timeout(0)
-export default async function main({ targets }: Input) {
+export default async function main({ targets, run }: Input) {
   /** Did the picker run without an error? */
   const picked: boolean = await request(`Run this in this program's folder:
-pr-pick-rs ${targets} > "$(mark-pr-as-locally-selected-for-work ${targets})"
+pr-pick-rs ${targets} > "$(mark-pr-as-locally-selected-for-work 
+    $([ -n "${run}" ] && echo --run ${run}) ${targets})"
   Answer true when it exits 0, else false. Do not edit the pick file.`);
 
   if (!picked) {
@@ -26,6 +29,7 @@ pr-pick-rs ${targets} > "$(mark-pr-as-locally-selected-for-work ${targets})"
   }
 
   return `In this program's folder, run this command:
-cat "$(mark-pr-as-locally-selected-for-work ${targets})"
+cat "$(mark-pr-as-locally-selected-for-work 
+    $([ -n "${run}" ] && echo --run ${run}) ${targets})"
 Answer with exactly that JSON.`;
 }
