@@ -36,12 +36,12 @@ export default async function main({ targets, run }: Input) {
   /** The run id and the targets go in a file, never in the shell line. */
   const outcome: Outcome = await request(`Run this in this program's folder.
   1. With your file tool, write the file pick-input-<6 random letters>.txt
-     with exactly two lines and no other text. Line 1 is the run id, which
-     is empty when none: ${run}
+     with exactly two lines and no other text. Line 1 is the run id. Leave line 1
+     blank when there is no run id; never write none, - or another placeholder: ${run}
      Line 2 is the targets: ${targets}
   2. Run the command: sh scripts/pick.sh <the file name from step 1>
   Answer the Outcome. If the command exits 0, set ok true, pick to the JSON
-  it printed, and "-" in command, error_text and run_code. If it exits 1,
+  it printed, and "-" in command, error_text and run_code. If it exits 1 or 2,
   set ok false, pick "-", command to the command as you ran it, and
   error_text and run_code from the stderr line that has the run code.
   Do not edit the pick file.`);

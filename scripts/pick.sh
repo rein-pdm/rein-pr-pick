@@ -13,6 +13,8 @@ input=${1:-}
 run=$(sed -n 1p "$input")
 targets=$(sed -n 2p "$input")
 rm -f "$input"
+# A placeholder run id is no run id: it must never reach --run.
+case "$run" in ''|-|[Nn]one|NONE|null|[Nn]/[Aa]) run= ;; esac
 set -f
 # shellcheck disable=SC2086 # word splitting is the point: targets are space-separated
 set -- $targets

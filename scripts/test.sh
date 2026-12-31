@@ -131,6 +131,11 @@ check_pick "pick unset run" 0 "" o/r
 grep -q pull/1 "$tmp/out" || { echo "FAIL pick unset run output"; fail=1; }
 check_pick "pick normal run" 0 run-abc123 "o/r tupe12334"
 grep -q pull/1 "$tmp/out" || { echo "FAIL pick normal run output"; fail=1; }
+for ph in none - None NONE null n/a; do
+  check_pick "pick placeholder $ph is no run" 0 "$ph" o/r
+  [ ! -e "$PICK_DIR/pick-$(printf '%s' "--run $ph o/r" | cksum | cut -d' ' -f1).json" ] ||
+    { echo "FAIL pick placeholder $ph reached --run"; fail=1; }
+done
 check_pick "pick hostile run is inert" 0 "x; touch $tmp/injected" o/r
 [ ! -e "$tmp/injected" ] || { echo "FAIL pick hostile run ran injected command"; fail=1; }
 PICK_FAIL=1 check_pick "pick picker failure" 1 run-abc123 o/r
