@@ -12,10 +12,11 @@ rein install -g github:rein-pdm/rein-pr-pick#v0.1.1
 
 It needs the peer program `pr-handling`: the picker reads its `pr-state.sh`.
 
-It also needs `pr-pick-rs` and `mark-pr-as-locally-selected-for-work` on `PATH`. Both come from one Rust crate, which the program calls:
+It also needs two Rust tools on `PATH`, which the program calls:
 
 ```sh
 cargo install --git https://github.com/rein-pdm/pr-pick-rs --locked
+cargo install --git https://github.com/rein-pdm/mark-pr-as-locally-selected-for-work --locked
 ```
 
 `pr-pick-rs` needs `gh` and `bash`.
