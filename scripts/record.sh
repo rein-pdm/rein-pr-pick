@@ -3,7 +3,7 @@
 # Record the pull request or issue as handled today, so the next pick skips it.
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
-[ $# -eq 2 ] || { echo "usage: record.sh <url> <outcome>" >&2; exit 2; }
+[ $# -eq 2 ] || { problem "usage: record.sh <url> <outcome>"; exit 2; }
 tmp="$(mktemp)"
 jq --arg k "$1" --arg v "$2" '.[$k] = $v' "$STATE" >"$tmp"
 mv "$tmp" "$STATE"

@@ -1,6 +1,9 @@
 # shellcheck shell=bash
 # Shared helpers for the scripts. Source it; do not run it.
 set -euo pipefail
+# One run code per run: the script name and the start time and process id.
+run_code="$(basename "$0" .sh)-$(date +%s)-$$"
+problem() { echo "$(basename "$0"): $1 (run code $run_code)" >&2; }
 
 STATE_DIR="${REIN_PROJECT_CLEANUP_STATE:-$HOME/.config/rein/project-cleanup}"
 mkdir -p "$STATE_DIR"
@@ -32,7 +35,7 @@ parse_targets() {
   for raw in "$@"; do
     t="${raw#http*://}"; t="${t#www.}"; t="${t#github.com/}"
     t="${t%/}"; t="${t%.git}"
-    [[ "$t" =~ $re ]] || { echo "$(basename "$0"): bad target $raw" >&2; exit 1; }
+    [[ "$t" =~ $re ]] || { problem "bad target $raw"; exit 1; }
     TARGETS+=("$t")
   done
 }
