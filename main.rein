@@ -13,14 +13,14 @@ interface Input {
 interface Outcome {
   /** Did the command exit 0 and print a non-empty pick file? */
   ok: boolean;
-  /** The JSON that the command printed. On failure, the placeholder object
-   * {"pr":"-","pass":0,"retry":false,"none":true}. */
+  /** The JSON that the command printed. On failure, the placeholder that the
+   * command printed, which is not a none pick. */
   pick: PickJson;
   /** The command as it was run. "-" when ok is true. */
   command: string;
-  /** The first stderr line with the run code, at most 200 characters, with
-   * each token, password, key, cookie and URL credential replaced by
-   * [redacted]. "-" when ok is true. */
+  /** The error line with the run code, at most 200 characters, with each
+   * token, password, key, cookie and URL credential replaced by [redacted].
+   * "-" when ok is true. */
   error_text: string;
   /** The run code in that line, such as pick-1767200000-4242. "-" when ok
    * is true. */
@@ -45,12 +45,8 @@ export default async function main({ targets, run }: Input) {
      Line 2 is the targets: ${targets}
   2. Run the command: sh scripts/pick.sh <the file name from step 1>
   3. Run rm -f on the file from step 1, even when step 2 failed.
-  Answer the Outcome. If the command exits 0, set ok true, pick to the JSON
-  it printed, and "-" in command, error_text and run_code.
-  If it exits 1 or 2, set ok false, pick to
-  {"pr":"-","pass":0,"retry":false,"none":true}, command to the
-  command as you ran it, and error_text and run_code from the stderr line that
-  has the run code. Do not edit the pick file.`);
+  Answer the Outcome with the one JSON object that step 2 printed. Copy it
+  exactly. Do not edit it and do not add or change a key.`);
 
   if (!outcome.ok) {
     return askUser(question=`The pick command failed, so no pull request was

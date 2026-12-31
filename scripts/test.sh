@@ -102,6 +102,8 @@ fi
 mkdir -p "$tmp/picks"
 cat > "$tmp/bin/mark-pr-as-locally-selected-for-work" <<'STUB'
 #!/bin/sh
+[ -z "${MARK_FAIL:-}" ] || { printf '%s\n' "$MARK_FAIL" >&2; exit 1; }
+[ -z "${MARK_EMPTY:-}" ] || exit 0
 printf '%s\n' "$PICK_DIR/pick-$(printf '%s' "$*" | cksum | cut -d' ' -f1).json"
 STUB
 cat > "$tmp/bin/pr-pick-rs" <<'STUB'
@@ -143,18 +145,40 @@ PICK_FAIL="gh failed: boom" check_pick "pick picker failure" 1 run-abc123 o/r
 grep -Eq '^pick\.sh: pr-pick-rs failed for targets o/r: gh failed: boom \(run code pick-[0-9]+-[0-9]+\)$' "$tmp/err" ||
   { echo "FAIL pick picker failure text: [$(cat "$tmp/err")]"; fail=1; }
 # The cause line is redacted: no token, key, cookie, password or URL credential.
-PICK_FAIL='gh failed: https://u:pw@x.example token=abc123 ghp_zz9 password: hunter2 Bearer tok9' \
+PICK_FAIL='gh failed: https://u:pw@x.example token=abc123 ghp_zz9 password: hunter2 Bearer tok9 GITHUB_TOKEN=gt1 "api_key": "kk7"' \
   check_pick "pick redacts cause" 1 run-abc123 o/r
-if grep -Eq 'u:pw@|abc123|ghp_zz9|hunter2|tok9' "$tmp/err" || ! grep -q '\[redacted\]' "$tmp/err"; then
+if grep -Eq 'u:pw@|abc123|ghp_zz9|hunter2|tok9|gt1|kk7' "$tmp/err" || ! grep -q '\[redacted\]' "$tmp/err"; then
   echo "FAIL pick cause not redacted: [$(cat "$tmp/err")]"; fail=1
 fi
+# The cause is redacted before it is cut: a secret across the 200 cut never shows.
+long=$(printf '%190s' '' | tr ' ' a)
+PICK_FAIL="$long token=supersecretvalue" check_pick "pick long cause redacts across cut" 1 run-abc123 o/r
+if grep -q 'super' "$tmp/err" || ! jq -e '.error_text | length <= 200' "$tmp/out" >/dev/null ||
+  grep -q 'super' "$tmp/out"; then
+  echo "FAIL pick long cause leaks across cut"; fail=1
+fi
 PICK_EMPTY=1 check_pick "pick empty file" 1 run-abc123 o/r
-grep -q 'pick file .* is empty (run code pick-' "$tmp/err" || { echo "FAIL pick empty file text"; fail=1; }
-# A fresh pick file of the same run id is overwritten, with a warning.
+grep -q 'printed an empty pick .* (run code pick-' "$tmp/err" || { echo "FAIL pick empty file text"; fail=1; }
+# Every failure prints one JSON object with ok false and a placeholder that is not a none pick.
+jq -e '.ok == false and (.pick | fromjson | .none == false) and (.error_text | contains("empty pick"))' "$tmp/out" >/dev/null ||
+  { echo "FAIL pick failure object: [$(cat "$tmp/out")]"; fail=1; }
+# A mark failure and an empty mark output are both failures with their own text.
+MARK_FAIL="mark boom" check_pick "pick mark failure" 1 run-abc123 o/r
+jq -e '.ok == false and (.error_text | contains("mark-pr-as-locally-selected-for-work failed"))' "$tmp/out" >/dev/null ||
+  { echo "FAIL pick mark failure object: [$(cat "$tmp/out")]"; fail=1; }
+MARK_EMPTY=1 check_pick "pick mark empty output" 1 run-abc123 o/r
+grep -q 'printed no pick file for targets o/r (run code pick-' "$tmp/err" ||
+  { echo "FAIL pick mark empty output text: [$(cat "$tmp/err")]"; fail=1; }
+# A failed run keeps the fresh pick file of another run.
+keep="$PICK_DIR/pick-$(printf '%s' '--run keep-1 o/r' | cksum | cut -d' ' -f1).json"
+echo '{"keep":true}' > "$keep"
+PICK_FAIL=boom check_pick "pick failure keeps fresh pick" 1 keep-1 o/r
+[ "$(cat "$keep")" = '{"keep":true}' ] || { echo "FAIL pick failure replaced fresh pick"; fail=1; }
+# A fresh pick file of the same run id is replaced, with a warning.
 echo '{}' > "$PICK_DIR/pick-$(printf '%s' '--run warn-1 o/r' | cksum | cut -d' ' -f1).json"
 check_pick "pick warns on fresh file" 0 warn-1 o/r
 grep -q 'warning: overwriting fresh pick file' "$tmp/err" || { echo "FAIL pick warning missing"; fail=1; }
-jq -e '.warning | test("overwriting fresh pick file")' "$tmp/out" >/dev/null ||
+jq -e '.pick | fromjson | .warning | test("overwriting fresh pick file")' "$tmp/out" >/dev/null ||
   { echo "FAIL pick warning not in JSON: [$(cat "$tmp/out")]"; fail=1; }
 # The failure question carries a code the program sets, never the agent.
 grep -q 'Program code: pr-pick-pick-failed\.' "$here/../main.rein" ||
@@ -171,5 +195,9 @@ done
 good='{"ok":true,"pick":"{\"pr\":\"https://github.com/o/r/pull/1\",\"pass\":1,\"retry\":false,\"none\":false}","command":"-","error_text":"-","run_code":"-"}'
 step --clock "$clock" --answer "main.outcome=$good" | jq -e '.kind == "done"' >/dev/null ||
   { echo "FAIL schema rejects a valid pick"; fail=1; }
+# The real failure output is a valid outcome too.
+PICK_FAIL=boom check_pick "pick failure object" 1 run-abc123 o/r
+step --clock "$clock" --answer "main.outcome=$(cat "$tmp/out")" | jq -e '.kind == "done"' >/dev/null ||
+  { echo "FAIL schema rejects the failure object: [$(cat "$tmp/out")]"; fail=1; }
 [ "$fail" -eq 0 ] && echo "ok: pick tests passed"
 exit "$fail"
