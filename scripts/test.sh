@@ -155,13 +155,18 @@ PICK_FAIL='gh failed: https://u:pw@x.example token=abc123 ghp_zz9 password: hunt
 if grep -Eq 'u:pw@|abc123|ghp_zz9|hunter2|tok9|gt1|kk7' "$tmp/err" || ! grep -q '\[redacted\]' "$tmp/err"; then
   echo "FAIL pick cause not redacted: [$(cat "$tmp/err")]"; fail=1
 fi
-# The cause is redacted before it is cut: a secret across the 200 cut never shows.
+# The cause is redacted before it is cut: a secret across the 60 cut never shows.
 long=$(printf '%190s' '' | tr ' ' a)
 PICK_FAIL="$long token=supersecretvalue" check_pick "pick long cause redacts across cut" 1 run-abc123 o/r
 if grep -q 'super' "$tmp/err" || ! jq -e '.error_text | length <= 200' "$tmp/out" >/dev/null ||
   grep -q 'super' "$tmp/out"; then
   echo "FAIL pick long cause leaks across cut"; fail=1
 fi
+# A long target list keeps the next step and the run code in the error text.
+long_targets="o/r $(printf '%190s' '' | tr ' ' a)"
+PICK_FAIL=boom check_pick "pick long targets keep next step" 1 run-abc123 "$long_targets"
+jq -e '.error_text | contains("Start again with the same targets.") and contains("(run code pick-")' "$tmp/out" >/dev/null ||
+  { echo "FAIL pick long targets lose next step or run code: [$(cat "$tmp/out")]"; fail=1; }
 PICK_EMPTY=1 check_pick "pick empty file" 1 run-abc123 o/r
 grep -q 'printed an empty pick .* (run code pick-' "$tmp/err" || { echo "FAIL pick empty file text"; fail=1; }
 # Every failure prints one JSON object with ok false and a placeholder that is not a none pick.

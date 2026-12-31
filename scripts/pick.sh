@@ -24,7 +24,7 @@ fail() {
   text=$(problem_line "$2")
   printf '%s\n' "$text" >&2
   jq -cn --arg p '{"pr":"-","pass":0,"retry":false,"none":false,"warning":"pick failed"}' \
-    --arg c "$command" --arg e "$(printf '%s' "$text" | cut -c1-200)" --arg r "$run_code" \
+    --arg c "$command" --arg e "$text" --arg r "$run_code" \
     '{ok: false, pick: $p, command: $c, error_text: $e, run_code: $r}'
   exit "$1"
 }
