@@ -40,7 +40,7 @@ export default async function main({ targets, run }: Input) {
   const outcome: Outcome = await request(`Run this in this program's folder.
   1. With your file tool, write the file pick-input-<6 random letters>.txt
      with exactly two lines and no other text. Line 1 is the run id: ${run}
-     Leave line 1 blank when there is no run id. Never write none, -
+     Leave line 1 blank when there is no run id. Never write none, -,
      or another placeholder.
      Line 2 is the targets: ${targets}
   2. Run the command: sh scripts/pick.sh <the file name from step 1>
@@ -50,11 +50,10 @@ export default async function main({ targets, run }: Input) {
 
   if (!outcome.ok) {
     return askUser(question=`The pick command failed, so no pull request was
-    picked. Command: ${outcome.command}
+    picked.
     Error: ${outcome.error_text}
-    Run code: ${outcome.run_code}. Program code: pr-pick-pick-failed.
-    Report the error. Fix it, then start again with the same targets:
-    ${targets}?`);
+    Run code: ${outcome.run_code}
+    Fix the error above, then retry with the same targets: ${targets}?`);
   }
 
   return `Answer with exactly this JSON: ${outcome.pick}`;

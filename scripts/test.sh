@@ -110,6 +110,7 @@ cat > "$tmp/bin/pr-pick-rs" <<'STUB'
 #!/bin/sh
 [ -z "${PICK_FAIL:-}" ] || { printf '%s\n' "$PICK_FAIL" >&2; exit 1; }
 [ -z "${PICK_EMPTY:-}" ] || exit 0
+[ -z "${PICK_OUT:-}" ] || { printf '%s\n' "$PICK_OUT"; exit 0; }
 echo '{"pr":"https://github.com/o/r/pull/1","pass":1,"retry":false,"none":false}'
 STUB
 chmod +x "$tmp/bin/mark-pr-as-locally-selected-for-work" "$tmp/bin/pr-pick-rs"
@@ -134,15 +135,19 @@ check_pick "pick unset run" 0 "" o/r
 grep -q pull/1 "$tmp/out" || { echo "FAIL pick unset run output"; fail=1; }
 check_pick "pick normal run" 0 run-abc123 "o/r tupe12334"
 grep -q pull/1 "$tmp/out" || { echo "FAIL pick normal run output"; fail=1; }
-for ph in none - None NONE null NULL Null nil undefined n/a; do
+for ph in none - None NONE null NULL Null nil NIL undefined Undefined n/a N/A NaN; do
   check_pick "pick placeholder $ph is no run" 0 "$ph" o/r
   [ ! -e "$PICK_DIR/pick-$(printf '%s' "--run $ph o/r" | cksum | cut -d' ' -f1).json" ] ||
     { echo "FAIL pick placeholder $ph reached --run"; fail=1; }
 done
+# Spaces and quotes around a placeholder are still a placeholder.
+check_pick "pick quoted placeholder is no run" 0 ' "NONE" ' o/r
+[ ! -e "$PICK_DIR/pick-$(printf '%s' '--run "NONE" o/r' | cksum | cut -d' ' -f1).json" ] ||
+  { echo "FAIL pick quoted placeholder reached --run"; fail=1; }
 check_pick "pick hostile run is inert" 0 "x; touch $tmp/injected" o/r
 [ ! -e "$tmp/injected" ] || { echo "FAIL pick hostile run ran injected command"; fail=1; }
 PICK_FAIL="gh failed: boom" check_pick "pick picker failure" 1 run-abc123 o/r
-grep -Eq '^pick\.sh: pr-pick-rs failed for targets o/r\. Start again with the same targets: gh failed: boom \(run code pick-[0-9]+-[0-9]+\)$' "$tmp/err" ||
+grep -Eq '^pick\.sh: pr-pick-rs failed for targets o/r: gh failed: boom\. Start again with the same targets\. \(run code pick-[0-9]+-[0-9]+\)$' "$tmp/err" ||
   { echo "FAIL pick picker failure text: [$(cat "$tmp/err")]"; fail=1; }
 # The cause line is redacted: no token, key, cookie, password or URL credential.
 PICK_FAIL='gh failed: https://u:pw@x.example token=abc123 ghp_zz9 password: hunter2 Bearer tok9 GITHUB_TOKEN=gt1 "api_key": "kk7"' \
@@ -166,6 +171,11 @@ jq -e '.ok == false and (.pick | fromjson | .none == false) and (.error_text | c
 MARK_FAIL="mark boom" check_pick "pick mark failure" 1 run-abc123 o/r
 jq -e '.ok == false and (.error_text | contains("mark-pr-as-locally-selected-for-work failed"))' "$tmp/out" >/dev/null ||
   { echo "FAIL pick mark failure object: [$(cat "$tmp/out")]"; fail=1; }
+# The mark cause is redacted and shown with the next step.
+MARK_FAIL="mark token=abc123" check_pick "pick mark cause redacted" 1 run-abc123 o/r
+if grep -q abc123 "$tmp/err" || ! grep -q 'token=\[redacted\]\. Start again' "$tmp/err"; then
+  echo "FAIL pick mark cause not redacted: [$(cat "$tmp/err")]"; fail=1
+fi
 MARK_EMPTY=1 check_pick "pick mark empty output" 1 run-abc123 o/r
 grep -q 'printed no pick file for targets o/r\. Start again .* (run code pick-' "$tmp/err" ||
   { echo "FAIL pick mark empty output text: [$(cat "$tmp/err")]"; fail=1; }
@@ -180,9 +190,9 @@ check_pick "pick warns on fresh file" 0 warn-1 o/r
 grep -q 'warning: overwriting fresh pick file' "$tmp/err" || { echo "FAIL pick warning missing"; fail=1; }
 jq -e '.pick | fromjson | .warning | test("overwriting fresh pick file")' "$tmp/out" >/dev/null ||
   { echo "FAIL pick warning not in JSON: [$(cat "$tmp/out")]"; fail=1; }
-# The failure question carries a code the program sets, never the agent.
-grep -q 'Program code: pr-pick-pick-failed\.' "$here/../main.rein" ||
-  { echo "FAIL main.rein failure question has no program code"; fail=1; }
+# The failure question shows no internal program code.
+grep -q 'Program code' "$here/../main.rein" &&
+  { echo "FAIL main.rein failure question shows program code"; fail=1; }
 # The pick schema: rein rejects ok true with an empty pick or {}, and accepts a
 # valid pick. The steps run through the installed rein, with no command run.
 step() { rein step --root "$here/.." --input targets=o/r --input run=run-abc --json "$@"; }
@@ -199,5 +209,17 @@ step --clock "$clock" --answer "main.outcome=$good" | jq -e '.kind == "done"' >/
 PICK_FAIL=boom check_pick "pick failure object" 1 run-abc123 o/r
 step --clock "$clock" --answer "main.outcome=$(cat "$tmp/out")" | jq -e '.kind == "done"' >/dev/null ||
   { echo "FAIL schema rejects the failure object: [$(cat "$tmp/out")]"; fail=1; }
+# pick.sh keeps the schema's key order and drops extra keys from the picker.
+PICK_OUT='{"none":false,"retry":false,"extra":1,"pass":2,"pr":"https://github.com/o/r/pull/2"}' \
+  check_pick "pick reorders keys" 0 run-abc123 o/r
+jq -e '.pick | fromjson | keys_unsorted == ["pr","pass","retry","none"]' "$tmp/out" >/dev/null ||
+  { echo "FAIL pick key order: [$(cat "$tmp/out")]"; fail=1; }
+step --clock "$clock" --answer "main.outcome=$(cat "$tmp/out")" | jq -e '.kind == "done"' >/dev/null ||
+  { echo "FAIL schema rejects the reordered pick"; fail=1; }
+# A warning with a quote in the pick path is a valid pick.
+qpick=$(jq -cn '{pr:"https://github.com/o/r/pull/3",pass:1,retry:false,none:false,warning:"overwriting \"x\""}')
+qout=$(jq -cn --arg p "$qpick" '{ok:true,pick:$p,command:"-",error_text:"-",run_code:"-"}')
+step --clock "$clock" --answer "main.outcome=$qout" | jq -e '.kind == "done"' >/dev/null ||
+  { echo "FAIL schema rejects a warning with a quote"; fail=1; }
 [ "$fail" -eq 0 ] && echo "ok: pick tests passed"
 exit "$fail"

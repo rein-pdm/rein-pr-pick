@@ -17,6 +17,7 @@ It also needs two Rust tools on `PATH`, which the program calls:
 ```sh
 cargo install --git https://github.com/rein-pdm/pr-pick-rs --locked
 # mark-pr-as-locally-selected-for-work 0.1.0, at commit fdb16844c93d30befd02a89a7f574d34c84c3baa
+# pick.sh passes --run to this tool. This README does not check that the pinned rev accepts it: check that before you change the rev.
 cargo install --git https://github.com/rein-pdm/mark-pr-as-locally-selected-for-work --rev fdb16844c93d30befd02a89a7f574d34c84c3baa --locked
 ```
 

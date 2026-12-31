@@ -13,8 +13,11 @@ redact() {
     -e 's#(https?://)[^/@ ]+@#\1[redacted]@#g' \
     -e 's/(gh[pousr]_|github_pat_)[A-Za-z0-9_]+/[redacted]/g' \
     -e 's/Bearer [^ ]+/Bearer [redacted]/g' \
-    -e 's/([A-Za-z_]*(TOKEN|PASSWORD|SECRET|KEY|COOKIE|AUTHORIZATION|Token|Password|Secret|Key|Cookie|Authorization|token|password|secret|key|cookie|authorization)"?[=: ]+"?)[^ ",}]+/\1[redacted]/g'
+    -e 's/([A-Za-z_]*(TOKEN|PASSWORD|SECRET|KEY|COOKIE|AUTHORIZATION|Token|Password|Secret|Key|Cookie|Authorization|token|password|secret|key|cookie|authorization)"?[[:space:]]*[=:][[:space:]]*"?)[^ ",}]+/\1[redacted]/g'
 }
+# cause: the last stderr line on stdin, redacted, cut to 60 characters so the
+# next step and the run code still fit in the error line.
+cause() { grep . | tail -n 1 | redact | cut -c1-60; }
 # fail <exit code> <message>: print the failure object and exit with the code.
 # The pick is a placeholder that is not a "none" pick.
 fail() {
@@ -25,28 +28,39 @@ fail() {
     '{ok: false, pick: $p, command: $c, error_text: $e, run_code: $r}'
   exit "$1"
 }
+# mark: the picker's marking step, with the run id when there is one.
+mark() {
+  if [ -n "$run" ]; then
+    mark-pr-as-locally-selected-for-work --run "$run" "$@"
+  else
+    mark-pr-as-locally-selected-for-work "$@"
+  fi
+}
 
 input=${1:-}
 [ -f "$input" ] || fail 2 "usage: pick.sh <input-file>. Write the input file, then run it again."
 run=$(sed -n 1p "$input")
 targets=$(sed -n 2p "$input")
 rm -f "$input"
-# A placeholder run id is no run id: it must never reach --run.
-case "$run" in ''|-|[Nn]one|NONE|null|NULL|Null|[Nn]il|undefined|[Nn]/[Aa]) run= ;; esac
+# A placeholder run id is no run id: it must never reach --run. Case, spaces,
+# tabs and quotes do not change what the placeholder means.
+norm=$(printf '%s' "$run" | tr -d ' \011"\047' | tr '[:upper:]' '[:lower:]')
+case "$norm" in ''|-|none|null|nil|undefined|n/a|na|nan) run= ;; esac
 set -f
 # shellcheck disable=SC2086 # word splitting is the point: targets are space-separated
 set -- $targets
 [ $# -ge 1 ] || fail 2 "no targets in input file. Write the targets on line 2, then run it again."
+list="$*"
 
-if [ -n "$run" ]; then
-  pick=$(mark-pr-as-locally-selected-for-work --run "$run" "$@") ||
-    fail 1 "mark-pr-as-locally-selected-for-work failed for targets $*. Start again with the same targets."
-else
-  pick=$(mark-pr-as-locally-selected-for-work "$@") ||
-    fail 1 "mark-pr-as-locally-selected-for-work failed for targets $*. Start again with the same targets."
+errf=$(mktemp) || fail 1 "cannot make a temp file for the pick. Check that the temp folder is writable, then run again."
+trap 'rm -f "$errf"' EXIT
+if ! pick=$(mark "$@" 2>"$errf"); then
+  c=$(cause < "$errf")
+  fail 1 "mark-pr-as-locally-selected-for-work failed for targets $list${c:+: $c}. Start again with the same targets."
 fi
+cat "$errf" >&2
 [ -n "$pick" ] ||
-  fail 1 "mark-pr-as-locally-selected-for-work printed no pick file for targets $*. Start again with the same targets."
+  fail 1 "mark-pr-as-locally-selected-for-work printed no pick file for targets $list. Start again with the same targets."
 
 # A fresh pick file may belong to another run. It is replaced, and the warning
 # goes to stderr and into the JSON.
@@ -60,12 +74,13 @@ fi
 new="$pick.$$.tmp"
 if ! err=$(pr-pick-rs "$@" 2>&1 >"$new"); then
   rm -f "$new"
-  cause=$(printf '%s\n' "$err" | grep . | tail -n 1 | redact | cut -c1-200)
-  fail 1 "pr-pick-rs failed for targets $*. Start again with the same targets${cause:+: $cause}"
+  c=$(printf '%s\n' "$err" | cause)
+  fail 1 "pr-pick-rs failed for targets $list${c:+: $c}. Start again with the same targets."
 fi
-[ -s "$new" ] || { rm -f "$new"; fail 1 "pr-pick-rs printed an empty pick for targets $*. Start again with the same targets."; }
-# jq checks that the pick is one JSON object and adds the warning when there is one.
-json=$(jq -c --arg w "$warning" 'if $w == "" then . else . + {warning: $w} end' "$new") ||
+[ -s "$new" ] || { rm -f "$new"; fail 1 "pr-pick-rs printed an empty pick for targets $list. Start again with the same targets."; }
+# jq checks that the pick is one JSON object. It keeps the five keys of the
+# schema in their order and adds the warning when there is one.
+json=$(jq -c --arg w "$warning" '{pr, pass, retry, none} + (if $w == "" then {} else {warning: $w} end)' "$new") ||
   { rm -f "$new"; fail 1 "pick file $new is not one JSON object. Start again with the same targets."; }
 mv "$new" "$pick" || { rm -f "$new"; fail 1 "cannot write pick file $pick. Start again with the same targets."; }
 jq -cn --arg p "$json" --arg c "$command" \
