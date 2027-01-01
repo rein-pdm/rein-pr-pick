@@ -170,7 +170,7 @@ if grep -q abc123 "$tmp/err" || ! grep -q 'token=\[redacted\]' "$tmp/err"; then
   echo "FAIL pick picker warning not redacted: [$(cat "$tmp/err")]"; fail=1
 fi
 # The code at the end of a picker message stays in the error text.
-PICK_FAIL='pr-pick-rs: gh failed for o, see the gh message above (E_GH): exit status: 1' \
+PICK_FAIL='pr-pick-rs: gh failed for rein-pdm, see the gh message above (E_GH): exit status: 1' \
   check_pick "pick keeps error code" 1 run-abc123 o/r
 jq -e '.error_text | contains("(E_GH)") and length <= 200' "$tmp/out" >/dev/null ||
   { echo "FAIL pick error code lost: [$(cat "$tmp/out")]"; fail=1; }
