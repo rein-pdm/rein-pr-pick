@@ -110,6 +110,7 @@ STUB
 cat > "$tmp/bin/pr-pick-rs" <<'STUB'
 #!/bin/sh
 [ -z "${PICK_FAIL:-}" ] || { printf '%s\n' "$PICK_FAIL" >&2; exit 1; }
+[ -z "${PICK_WARN:-}" ] || printf '%s\n' "$PICK_WARN" >&2
 [ -z "${PICK_EMPTY:-}" ] || exit 0
 [ -z "${PICK_OUT:-}" ] || { printf '%s\n' "$PICK_OUT"; exit 0; }
 echo '{"pr":"https://github.com/o/r/pull/1","pass":"1","retry":false,"none":false}'
@@ -163,6 +164,16 @@ if grep -q 'super' "$tmp/err" || ! jq -e '.error_text | length <= 200' "$tmp/out
   grep -q 'super' "$tmp/out"; then
   echo "FAIL pick long cause leaks across cut"; fail=1
 fi
+# The picker's warning on stderr is redacted on success too.
+PICK_WARN="warn token=abc123" check_pick "pick picker warning redacted" 0 picker-warn-1 o/r
+if grep -q abc123 "$tmp/err" || ! grep -q 'token=\[redacted\]' "$tmp/err"; then
+  echo "FAIL pick picker warning not redacted: [$(cat "$tmp/err")]"; fail=1
+fi
+# The code at the end of a picker message stays in the error text.
+PICK_FAIL='pr-pick-rs: gh failed for rein-pdm, see the gh message above (E_GH): exit status: 1' \
+  check_pick "pick keeps error code" 1 run-abc123 o/r
+jq -e '.error_text | contains("(E_GH)") and length <= 200' "$tmp/out" >/dev/null ||
+  { echo "FAIL pick error code lost: [$(cat "$tmp/out")]"; fail=1; }
 # A long target list keeps the next step and the run code in the error text.
 long_targets="o/r $(printf '%190s' '' | tr ' ' a)"
 PICK_FAIL=boom check_pick "pick long targets keep next step" 1 run-abc123 "$long_targets"
