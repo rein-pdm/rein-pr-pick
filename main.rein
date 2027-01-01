@@ -18,9 +18,8 @@ interface Outcome {
   pick: PickJson;
   /** The command as it was run. "-" when ok is true. */
   command: string;
-  /** The error line with the run code, at most 200 characters, with each
-   * token, password, key, cookie and URL credential replaced by [redacted].
-   * "-" when ok is true. */
+  /** The error line with the run code, with each token, password, key,
+   * cookie and URL credential replaced by [redacted]. "-" when ok is true. */
   error_text: string;
   /** The run code in that line, such as pick-1767200000-4242. "-" when ok
    * is true. */

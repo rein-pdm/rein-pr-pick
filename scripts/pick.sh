@@ -29,6 +29,7 @@ fail() {
   exit "$1"
 }
 # mark: the picker's marking step, with the run id when there is one.
+# The tool rev that README.md pins must accept --run: check it before a change of rev.
 mark() {
   if [ -n "$run" ]; then
     mark-pr-as-locally-selected-for-work --run "$run" "$@"
