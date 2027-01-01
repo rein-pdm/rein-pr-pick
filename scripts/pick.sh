@@ -16,8 +16,18 @@ redact() {
     -e 's/([A-Za-z_]*(TOKEN|PASSWORD|SECRET|KEY|COOKIE|AUTHORIZATION|Token|Password|Secret|Key|Cookie|Authorization|token|password|secret|key|cookie|authorization)"?[[:space:]]*[=:][[:space:]]*"?)[^ ",}]+/\1[redacted]/g'
 }
 # cause: the last stderr line on stdin, redacted, cut to 60 characters so the
-# next step and the run code still fit in the error line.
-cause() { grep . | tail -n 1 | redact | jq -Rr '.[0:60]'; }
+# next step and the run code still fit in the error line. When the cut removes
+# the last (E_...) code, the head is cut shorter so the code still fits.
+cause() {
+  grep . | tail -n 1 | redact | jq -Rr '
+    if length <= 60 then . else
+      ([match("\\(E_[A-Z0-9_]+\\)"; "g")] | last) as $code
+      | if $code == null or ($code.offset + $code.length) <= 60 then .[0:60]
+        else ($code.string) as $c
+          | (.[0:59 - ($c | length)] | sub("\\s*\\((E(_[A-Z0-9_]*)?)?$"; "")) + " " + $c
+        end
+    end'
+}
 # fail <exit code> <message>: print the failure object and exit with the code.
 # The pick is a placeholder that is not a "none" pick.
 fail() {
@@ -78,6 +88,7 @@ if ! err=$(pr-pick-rs "$@" 2>&1 >"$new"); then
   c=$(printf '%s\n' "$err" | cause)
   fail 1 "pr-pick-rs failed for targets $list${c:+: $c}. Start again with the same targets."
 fi
+[ -z "$err" ] || printf '%s\n' "$err" | redact >&2
 [ -s "$new" ] || { rm -f "$new"; fail 1 "pr-pick-rs printed an empty pick for targets $list. Start again with the same targets."; }
 # jq checks that the pick is one JSON object with the schema's four keys and
 # types. It keeps them in their order and adds the warning when there is one.
