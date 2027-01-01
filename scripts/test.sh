@@ -173,6 +173,24 @@ grep -q 'printed an empty pick .* (run code pick-' "$tmp/err" || { echo "FAIL pi
 # Every failure prints one JSON object with ok false and a placeholder that is not a none pick.
 jq -e '.ok == false and (.pick | fromjson | .none == false) and (.error_text | contains("empty pick"))' "$tmp/out" >/dev/null ||
   { echo "FAIL pick failure object: [$(cat "$tmp/out")]"; fail=1; }
+# A pick with a missing or mistyped key, or two picks, is a failure.
+for bad in '{}' '[]' 'not json' '{"pr":"-","pass":1,"retry":false}' \
+  '{"pr":"-","pass":"1","retry":false,"none":false}' \
+  '{"pr":"-","pass":1.5,"retry":false,"none":false}' \
+  '{"pr":"-","pass":1,"retry":false,"none":true} {}'; do
+  PICK_OUT="$bad" check_pick "pick bad output $bad" 1 run-abc123 o/r
+  jq -e '.ok == false and (.error_text | contains("printed a bad pick") and contains("(run code pick-"))' "$tmp/out" >/dev/null ||
+    { echo "FAIL pick bad output $bad: [$(cat "$tmp/out")]"; fail=1; }
+done
+# The cause is cut at a character, not at a byte.
+LC_ALL=C.UTF-8 PICK_FAIL="a$(printf '\303\251%.0s' $(seq 80))" check_pick "pick multibyte cause" 1 run-abc123 o/r
+iconv -f UTF-8 -t UTF-8 "$tmp/err" >/dev/null 2>&1 && ! grep -q "$(printf '\357\277\275')" "$tmp/out" ||
+  { echo "FAIL pick multibyte cause is broken: [$(cat "$tmp/err")]"; fail=1; }
+# Spaces around a run id do not reach --run.
+check_pick "pick run id is trimmed" 0 '  trim-1  ' o/r
+[ ! -e "$PICK_DIR/pick-$(printf '%s' '--run   trim-1   o/r' | cksum | cut -d' ' -f1).json" ] &&
+  [ -e "$PICK_DIR/pick-$(printf '%s' '--run trim-1 o/r' | cksum | cut -d' ' -f1).json" ] ||
+  { echo "FAIL pick run id not trimmed"; fail=1; }
 # A mark failure and an empty mark output are both failures with their own text.
 MARK_FAIL="mark boom" check_pick "pick mark failure" 1 run-abc123 o/r
 jq -e '.ok == false and (.error_text | contains("mark-pr-as-locally-selected-for-work failed"))' "$tmp/out" >/dev/null ||

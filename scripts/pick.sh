@@ -17,7 +17,7 @@ redact() {
 }
 # cause: the last stderr line on stdin, redacted, cut to 60 characters so the
 # next step and the run code still fit in the error line.
-cause() { grep . | tail -n 1 | redact | cut -c1-60; }
+cause() { grep . | tail -n 1 | redact | jq -Rr '.[0:60]'; }
 # fail <exit code> <message>: print the failure object and exit with the code.
 # The pick is a placeholder that is not a "none" pick.
 fail() {
@@ -40,7 +40,7 @@ mark() {
 
 input=${1:-}
 [ -f "$input" ] || fail 2 "usage: pick.sh <input-file>. Write the input file, then run it again."
-run=$(sed -n 1p "$input")
+run=$(sed -n '1{s/^[[:space:]]*//;s/[[:space:]]*$//;p;}' "$input")
 targets=$(sed -n 2p "$input")
 rm -f "$input"
 # A placeholder run id is no run id: it must never reach --run. Case, spaces,
@@ -79,10 +79,16 @@ if ! err=$(pr-pick-rs "$@" 2>&1 >"$new"); then
   fail 1 "pr-pick-rs failed for targets $list${c:+: $c}. Start again with the same targets."
 fi
 [ -s "$new" ] || { rm -f "$new"; fail 1 "pr-pick-rs printed an empty pick for targets $list. Start again with the same targets."; }
-# jq checks that the pick is one JSON object. It keeps the five keys of the
-# schema in their order and adds the warning when there is one.
-json=$(jq -c --arg w "$warning" '{pr, pass, retry, none} + (if $w == "" then {} else {warning: $w} end)' "$new") ||
-  { rm -f "$new"; fail 1 "pick file $new is not one JSON object. Start again with the same targets."; }
+# jq checks that the pick is one JSON object with the schema's four keys and
+# types. It keeps them in their order and adds the warning when there is one.
+json=$(jq -ces --arg w "$warning" 'select(length == 1) | .[0]
+  | select((.pr | type) == "string" and (.pass | type) == "number"
+      and (.pass | tostring | test("^[0-9]+$"))
+      and (.retry | type) == "boolean" and (.none | type) == "boolean")
+  | {pr, pass, retry, none} + (if $w == "" then {} else {warning: $w} end)' "$new") || {
+  rm -f "$new"
+  fail 1 "pr-pick-rs printed a bad pick for targets $list. Start again with the same targets."
+}
 mv "$new" "$pick" || { rm -f "$new"; fail 1 "cannot write pick file $pick. Start again with the same targets."; }
 jq -cn --arg p "$json" --arg c "$command" \
   '{ok: true, pick: $p, command: $c, error_text: "-", run_code: "-"}'
