@@ -112,7 +112,7 @@ cat > "$tmp/bin/pr-pick-rs" <<'STUB'
 [ -z "${PICK_FAIL:-}" ] || { printf '%s\n' "$PICK_FAIL" >&2; exit 1; }
 [ -z "${PICK_EMPTY:-}" ] || exit 0
 [ -z "${PICK_OUT:-}" ] || { printf '%s\n' "$PICK_OUT"; exit 0; }
-echo '{"pr":"https://github.com/o/r/pull/1","pass":1,"retry":false,"none":false}'
+echo '{"pr":"https://github.com/o/r/pull/1","pass":"1","retry":false,"none":false}'
 STUB
 chmod +x "$tmp/bin/mark-pr-as-locally-selected-for-work" "$tmp/bin/pr-pick-rs"
 export PATH="$tmp/bin:$PATH" PICK_DIR="$tmp/picks"
@@ -175,7 +175,6 @@ jq -e '.ok == false and (.pick | fromjson | .none == false) and (.error_text | c
   { echo "FAIL pick failure object: [$(cat "$tmp/out")]"; fail=1; }
 # A pick with a missing or mistyped key, or two picks, is a failure.
 for bad in '{}' '[]' 'not json' '{"pr":"-","pass":1,"retry":false}' \
-  '{"pr":"-","pass":"1","retry":false,"none":false}' \
   '{"pr":"-","pass":1.5,"retry":false,"none":false}' \
   '{"pr":"-","pass":1,"retry":false,"none":true} {}'; do
   PICK_OUT="$bad" check_pick "pick bad output $bad" 1 run-abc123 o/r
@@ -231,7 +230,7 @@ for bad in '{"ok":true,"pick":"","command":"-","error_text":"-","run_code":"-"}'
   step --clock "$clock" --answer "main.outcome=$bad" | jq -e '.kind == "error"' >/dev/null ||
     { echo "FAIL schema accepts $bad"; fail=1; }
 done
-good='{"ok":true,"pick":"{\"pr\":\"https://github.com/o/r/pull/1\",\"pass\":1,\"retry\":false,\"none\":false}","command":"-","error_text":"-","run_code":"-"}'
+good='{"ok":true,"pick":"{\"pr\":\"https://github.com/o/r/pull/1\",\"pass\":\"1\",\"retry\":false,\"none\":false}","command":"-","error_text":"-","run_code":"-"}'
 step --clock "$clock" --answer "main.outcome=$good" | jq -e '.kind == "done"' >/dev/null ||
   { echo "FAIL schema rejects a valid pick"; fail=1; }
 # The real failure output is a valid outcome too.
@@ -239,14 +238,14 @@ PICK_FAIL=boom check_pick "pick failure object" 1 run-abc123 o/r
 step --clock "$clock" --answer "main.outcome=$(cat "$tmp/out")" | jq -e '.kind == "done"' >/dev/null ||
   { echo "FAIL schema rejects the failure object: [$(cat "$tmp/out")]"; fail=1; }
 # pick.sh keeps the schema's key order and drops extra keys from the picker.
-PICK_OUT='{"none":false,"retry":false,"extra":1,"pass":2,"pr":"https://github.com/o/r/pull/2"}' \
+PICK_OUT='{"none":false,"retry":false,"extra":1,"pass":"2","pr":"https://github.com/o/r/pull/2"}' \
   check_pick "pick reorders keys" 0 run-abc123 o/r
-jq -e '.pick | fromjson | keys_unsorted == ["pr","pass","retry","none"]' "$tmp/out" >/dev/null ||
+jq -e '.pick | fromjson | keys_unsorted == ["pr","pass","retry","none"] and .pass == "2"' "$tmp/out" >/dev/null ||
   { echo "FAIL pick key order: [$(cat "$tmp/out")]"; fail=1; }
 step --clock "$clock" --answer "main.outcome=$(cat "$tmp/out")" | jq -e '.kind == "done"' >/dev/null ||
   { echo "FAIL schema rejects the reordered pick"; fail=1; }
 # A warning with a quote in the pick path is a valid pick.
-qpick=$(jq -cn '{pr:"https://github.com/o/r/pull/3",pass:1,retry:false,none:false,warning:"overwriting \"x\""}')
+qpick=$(jq -cn '{pr:"https://github.com/o/r/pull/3",pass:"1",retry:false,none:false,warning:"overwriting \"x\""}')
 qout=$(jq -cn --arg p "$qpick" '{ok:true,pick:$p,command:"-",error_text:"-",run_code:"-"}')
 step --clock "$clock" --answer "main.outcome=$qout" | jq -e '.kind == "done"' >/dev/null ||
   { echo "FAIL schema rejects a warning with a quote"; fail=1; }

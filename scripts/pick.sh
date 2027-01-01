@@ -23,7 +23,7 @@ cause() { grep . | tail -n 1 | redact | jq -Rr '.[0:60]'; }
 fail() {
   text=$(problem_line "$2")
   printf '%s\n' "$text" >&2
-  jq -cn --arg p '{"pr":"-","pass":0,"retry":false,"none":false,"warning":"pick failed"}' \
+  jq -cn --arg p '{"pr":"-","pass":"0","retry":false,"none":false,"warning":"pick failed"}' \
     --arg c "$command" --arg e "$text" --arg r "$run_code" \
     '{ok: false, pick: $p, command: $c, error_text: $e, run_code: $r}'
   exit "$1"
@@ -82,8 +82,8 @@ fi
 # jq checks that the pick is one JSON object with the schema's four keys and
 # types. It keeps them in their order and adds the warning when there is one.
 json=$(jq -ces --arg w "$warning" 'select(length == 1) | .[0]
-  | select((.pr | type) == "string" and (.pass | type) == "number"
-      and (.pass | tostring | test("^[0-9]+$"))
+  | select((.pr | type) == "string" and (.pass | type) == "string"
+      and (.pass | test("^[0-9]+$"))
       and (.retry | type) == "boolean" and (.none | type) == "boolean")
   | {pr, pass, retry, none} + (if $w == "" then {} else {warning: $w} end)' "$new") || {
   rm -f "$new"
