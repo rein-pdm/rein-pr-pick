@@ -1,8 +1,29 @@
+import { PickJson } from "./pick.schema";
+
 interface Input {
   /** Which owners and repositories to pick from? A space-separated list:
    * an owner (`tupe12334`) or one repository (`owner/repo`). If the user did
    * not name them, ask the user. */
   targets: string;
+  /** The id of the calling run. Empty: runs with equal targets share a pick. */
+  run: string = "";
+}
+
+/** The outcome of the pick command. */
+interface Outcome {
+  /** Did the command exit 0 and print a non-empty pick file? */
+  ok: boolean;
+  /** The JSON that the command printed. On failure, the placeholder that the
+   * command printed, which is not a none pick. */
+  pick: PickJson;
+  /** The command as it was run. "-" when ok is true. */
+  command: string;
+  /** The error line with the run code, with each token, password, key,
+   * cookie and URL credential replaced by [redacted]. "-" when ok is true. */
+  error_text: string;
+  /** The run code in that line, such as pick-1767200000-4242. "-" when ok
+   * is true. */
+  run_code: string;
 }
 
 /**
@@ -13,19 +34,26 @@ interface Input {
  * pr-pick-rs (https://github.com/rein-pdm/pr-pick-rs).
  */
 @timeout(0)
-export default async function main({ targets }: Input) {
-  /** Did the picker run without an error? */
-  const picked: boolean = await request(`Run this in this program's folder:
-pr-pick-rs ${targets} > "$(mark-pr-as-locally-selected-for-work ${targets})"
-  Answer true when it exits 0, else false. Do not edit the pick file.`);
+export default async function main({ targets, run }: Input) {
+  /** The run id and the targets go in a file, never in the shell line. */
+  const outcome: Outcome = await request(`Run this in this program's folder.
+  1. With your file tool, write the file pick-input-<6 random letters>.txt
+     with exactly two lines and no other text. Line 1 is the run id: ${run}
+     Leave line 1 blank when there is no run id. Never write none, -,
+     or another placeholder.
+     Line 2 is the targets: ${targets}
+  2. Run the command: sh scripts/pick.sh <the file name from step 1>
+  3. Run rm -f on the file from step 1, even when step 2 failed.
+  Answer the Outcome with the one JSON object that step 2 printed. Copy it
+  exactly. Do not edit it and do not add or change a key.`);
 
-  if (!picked) {
-    return askUser(question=`pr-pick-rs failed, so no pull request
-    was picked. Report the reason it printed. Fix it, then start again with
-    the same targets: ${targets}?`);
+  if (!outcome.ok) {
+    return askUser(question=`The pick command failed, so no pull request was
+    picked.
+    Error: ${outcome.error_text}
+    Run code: ${outcome.run_code}
+    Fix the error above, then retry with the same targets: ${targets}?`);
   }
 
-  return `In this program's folder, run this command:
-cat "$(mark-pr-as-locally-selected-for-work ${targets})"
-Answer with exactly that JSON.`;
+  return `Answer with exactly this JSON: ${outcome.pick}`;
 }

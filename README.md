@@ -7,7 +7,7 @@ It returns the pick: the link of the pull request, the pass number, whether it i
 ## Install
 
 ```sh
-rein install -g github:rein-pdm/rein-pr-pick#v0.1.3
+rein install -g github:rein-pdm/rein-pr-pick#v0.1.4
 ```
 
 It needs the peer program `pr-handling`: the picker reads its `pr-state.sh`.
@@ -16,7 +16,8 @@ It also needs two Rust tools on `PATH`, which the program calls:
 
 ```sh
 cargo install --git https://github.com/rein-pdm/pr-pick-rs --locked
-cargo install --git https://github.com/rein-pdm/mark-pr-as-locally-selected-for-work --locked
+# mark-pr-as-locally-selected-for-work 0.1.0, at commit fdb16844c93d30befd02a89a7f574d34c84c3baa
+cargo install --git https://github.com/rein-pdm/mark-pr-as-locally-selected-for-work --rev fdb16844c93d30befd02a89a7f574d34c84c3baa --locked
 ```
 
 `pr-pick-rs` needs `gh` and `bash`.
@@ -29,10 +30,14 @@ Import the entry as `main` and await it with a typed result:
 import { main as prPick } from "pr-pick";
 
 /** The next pull request to work on. */
-const pick: Pick = await prPick(targets=targets);
+const pick: Pick = await prPick(targets=targets, run=run);
 ```
 
 `targets` is a space-separated list of owners (`tupe12334`) and repositories (`owner/repo`).
+
+`run` is the id of the calling run. The caller passes it in; the program does not create it.
+
+The pick also has a `warning` key when the run replaced a pick file that was less than 6 hours old.
 
 ## Pick order
 
@@ -50,6 +55,7 @@ The scripts keep one state file per UTC day in `~/.config/rein/project-cleanup/`
 
 Its scripts:
 
+- `scripts/pick.sh <input-file>` prints one JSON object: `ok`, `pick`, `command`, `error_text` and `run_code`. The input file holds the run id and the targets, one per line.
 - `scripts/record.sh <url> <outcome>` records a pull request as handled today.
 - `scripts/check-pr.sh <url> <pass>` records the outcome of a pass from the pull request's real state.
 
